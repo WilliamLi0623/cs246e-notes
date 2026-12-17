@@ -1,3 +1,5 @@
+[Structure Bindings (C++17) <<](./discussion_4.md) | [**Home**](../README.md) | [>> Range Abstraction (C++20)](./discussion_6.md)
+
 # Discussion 5: Class Template Argument Deduction (C++17)
 
 Recall:
@@ -100,3 +102,6 @@ C(const char *) -> C<string>`.
 template <typename T> C(T*) -> C<unique_ptr<T>>;
 ```
 - note that the above only works if `unique_ptr`'s constructor is non-explicit.
+
+---
+[Structure Bindings (C++17) <<](./discussion_4.md) | [**Home**](../README.md) | [>> Range Abstraction (C++20)](./discussion_6.md)

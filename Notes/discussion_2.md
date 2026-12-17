@@ -1,3 +1,5 @@
+[Modules <<](./discussion_1.md) | [**Home**](../README.md) | [>> The Spaceship Operator (C++20)](./discussion_3.md)
+
 # Discussion 2: If/Switch Initializations
 This comes from C++17.
 
@@ -48,3 +50,5 @@ switch (Token t = getToken(); t.tokenType()) {
 ```
 - note that `t.tokenType()` has to be an enum type / int type (rules of switch statements)
 
+---
+[Modules <<](./discussion_1.md) | [**Home**](../README.md) | [>> The Spaceship Operator (C++20)](./discussion_3.md)

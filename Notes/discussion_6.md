@@ -1,3 +1,5 @@
+[Class Template Argument Deduction (C++17) <<](./discussion_5.md) | [**Home**](../README.md) | [>> Unions Revisited (C++17)](./discussion_7.md)
+
 # Discussion 6: Range Abstraction (C++20)
 
 Consider the method `vector<T>::erase`:
@@ -108,3 +110,5 @@ auto x = v | filter(odd) | transform(square);
 ```
 - this looks just like a Linux pipeline!
 
+---
+[Class Template Argument Deduction (C++17) <<](./discussion_5.md) | [**Home**](../README.md) | [>> Unions Revisited (C++17)](./discussion_7.md)

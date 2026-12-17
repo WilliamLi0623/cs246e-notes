@@ -1,3 +1,5 @@
+[fold expression (C++17) <<](./discussion_10.md) | [**Home**](../README.md) | [>> Concepts (C++20) - Ross's Lecture!](./discussion_12.md)
+
 # Discussion 11: std::variant revisited
 
 ## 2021/11/17
@@ -108,3 +110,6 @@ template<size_t N, typename... Types> constexpr variant_alternative_t<N, variant
     return _get<N>(v.u);
 }
 ```
+
+---
+[fold expression (C++17) <<](./discussion_10.md) | [**Home**](../README.md) | [>> Concepts (C++20) - Ross's Lecture!](./discussion_12.md)

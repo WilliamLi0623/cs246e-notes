@@ -1,3 +1,5 @@
+[The Spaceship Operator (C++20) <<](./discussion_3.md) | [**Home**](../README.md) | [>> Class Template Argument Deduction (C++17)](./discussion_5.md)
+
 # Discussion 4: Structure Bindings (C++17)
 
 Recall the iterator pattern, and specifically, range-based loops:
@@ -115,3 +117,6 @@ auto &[c,d] = p;
 cout << c << ' ' << d << endl; // 2 3
 ```
 - so this is how we support structure bindings in a class.
+
+---
+[The Spaceship Operator (C++20) <<](./discussion_3.md) | [**Home**](../README.md) | [>> Class Template Argument Deduction (C++17)](./discussion_5.md)

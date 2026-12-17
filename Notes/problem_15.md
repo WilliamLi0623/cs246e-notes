@@ -1,176 +1,217 @@
-[Less Copying << ](./problem_14.md) | [**Home**](../README.md) | [>> Is Vector Exception Safe?](./problem_16.md)
+[Actually ... I Want a Vector of Posns <<](./problem_14.md) | [**Home**](../README.md) | [>> Memory Management is Hard!](./problem_16.md)
 
-# Problem 15: Memory Management is Hard!
-## **2025-10-02**
+# Problem 15: Less Copying!
+## **2025-09-30**
 
-No it isn't!
-- Vectors can do everything arrays can
-    - Grow as needed O(1) amortized time or better (reserve the space you need).
-    - Clean up automatically when they go out of scope.
-    - Are tuned to minimize copying.
+We need to make this work for all type `T` efficiently.
 
-Just use vectors, and you'll never have to manage arrays again.
-C++ has enough abstraction facilities to make programming easier than C.
-
-But what about single objects?
-
+**Before:** 
 ```C++
-void f() {
-    Posn *p = new Posn{1, 2};
-    // ...
-    delete p;   // Must deallocate the posn!
+// perfectly fine
+void push_back(int n);
+```
+
+**Now:** 
+```C++
+// T can be very complicated, passing by value is kinda sus
+void push_back(T x) { // (1) If T is an object, how many times is T being copied?
+    increaseCap(); 
+    new(theVector + (n++)) T(x);   // (2)
 }
 ```
 
-First ask yourself, do you really need to use the heap? Could you have used the stack instead? (remember heap memory allocation is not _that_ time efficient).
+If the arg is an lvalue:  
+- (1) is a copy constructor.
+- (2) is a copy constructor.
+- 2 copies, we want 1.
 
+If the arg is an rvalue:
+- (1) is a move constructor.
+- (2) is a copy constructor.
+- 1 copy, we want 0.
+
+**fix:**
 ```C++
-void f() {
-    Posn p {1, 2};
-    // ...
-}   // No cleanup necessary, no need garbo collector, ezpz
-```
-
-But sometimes you do need the heap. Calling `delete` isn't so bad, but consider:
-
-```C++
-class BadNews {};
-void f() {
-    Posn *p = new Posn{1, 2};
-    if (...) throw BadNews{}; // oops
-    delete p;  
+void push_back(T x) {
+    increaseCap(); 
+    new(theVector + (n++)) T(std::move(x));
 }
 ```
 
-`p` is leaked if `f` throws (unacceptable).
+Seems good so far:
+- **lvalue:** copy + move.
+- **rvalue:** move + move.
 
-Raising and handling an exception should not corrupt the program. 
-- We desire **exception safety**.
+But the issue is: what if `T` doesn't have a move constructor? It would make 2 copies. Can we make this so that it would work regardless of `T` having a move constructor or not?
 
-Leaks are a corruption of your program's memory. This will eventualy degrade performance and crash the program.
-
-If a program cannot recover from an exception without corrupting its memory, what's the point of recovering?
-
-What constitutes exception safety? 3 levels:
-1. **Basic Guarantee** - Once an exception has been handled, the program is in **some** valid state, no leaked memory, no corrupted data structures, all invariants are maintained.
-1. **Strong Guarantee** - If an exception propagates out of a function `f`, then the state of the program will be **as if `f` had not been called**.
-    - `f` either succeeds completely or not at all, no in between.
-1. **Nothrow Guarantee** - A function `f` offers the nothrow guarantee if `f` **never emits an exceptions** and always accomplishes its purpose.
-
-
-Will revist, but now coming back to `f`:
+**Better:** Take `T` by reference.
 
 ```C++
-void f() {
-    Posn *p = new Posn {1, 2};
+// lvalue
+void push_back(const T &x) {    // No copy, no move
+    increaseCap();
+    new(theVector + (n++)) T(x);   // Copy constructor
+}
 
-    if (...) {
-        delete p;
-        throw BadNews{};
+// rvalue
+void push_back(T &&x) { // No copy, no move
+    increaseCap();
+    new(theVector + (n++)) T(std::move(x)); // copy constructor will run if there is no move constructor
+}
+```    
+
+- **lvalue:** 1 copy.
+- **rvalue:** 1 move.
+
+If no move constructor: 1 copy.
+
+Now consider:
+
+```C++
+Vector<Posn> v;
+// What could go wrong????
+v.push_back(Posn {3, 4});
+```
+
+1. Constructor call to create the `Posn` object in `push_back`'s frame.
+1. Copy or move constructor into the `Vector` (depending on whether `Posn` has a move constructor).
+1. Destructor call on the original created object.
+
+Having constructor and then destructor, they cancel out, sounds like a waste.
+
+Could eliminate (1) and (3) if we could get `Vector` to create the object instead of the client.
+- Pass constructor arguments to the vector and not the actual object.
+- How? Soon, but first...
+
+## **2025-10-01**
+
+### **A Note on Template Functions**
+
+Consider: `std::swap` seems to work on all types
+
+**Implementation:**
+
+```C++
+template<typename T> void swap(T &a, T &b) {
+    T tmp{std::move(a)};
+    a = std::move(b);
+    b = std::move(tmp);
+}
+```
+
+```C++
+int x = 1;
+int y = 2;
+swap(x, y)  // Equiv swap<int>(x, y);
+```
+
+As with template classes, the type argument `<int>` can be omitted if `C++` can deduce it from the types of the arguments.
+
+### Back to Vector passing constructor arguments
+
+- We don't know what types constructor arguments should have.
+- `T` could be any class, could have several constructors.
+
+Idea - member template function (like `swap`, it could take anything)
+
+**2nd Problem:** How many constructor arguments?
+
+**Solution:** _variadic templates_ (similar to Racket macros)
+
+```C++
+template<typename T> class Vector {
+    // ...
+    public:
+    // ...
+    template<typename... Args> void emplace_back(Args... args) {
+        increaseCap();
+        // just pass args... as is :D
+        new(theVector + (n++)) T (args...);
     }
-    // ...
-    delete p;   // Duplicated effort! Memory management is even harder!
-}
-```
-
-Want to guarantee that `delete p;` happens no matter what. What guarantee does C++ offer?
-- Only one (but this is enough): that destructors for stack-allocated objects will be called when the objects go out of scope.
-
-So create a class with a destructor that deletes the pointer.
-
-```C++
-template<typename T> class unique_ptr {
-    T *p;
-    public:
-        unique_ptr(T *p): p{p} {}
-        ~unique_ptr() { delete p; }
-        T* get() const { return p; }
-        T* release() { // give me the pointer then don't have it anymore
-            T *q = p;
-            p = nullptr;
-            return q;
-        }
-};
-
-void f() {
-    unique_ptr<Posn> p {new Posn{1, 2}};
-    if (...) throw BadNews{};
-}
-```
-
-That's it! Less memory management effort than we started with!
-
-Using `unique_ptr` can use `get` to fetch the pointer.
-
-**Better** - Make `unique_ptr` act like a pointer.
-
-```C++
-template<typename T> class unique_ptr {
-        T *p;
-    public:
-        ...
-        T &operator*() const { return *p; }
-
-        T *operator->() const { return p; }
-
-        explicit operator bool() const { return p; }    // Explicit prohibits bool b = p;
 };
 ```
 
-Overloading `->` is weird.
-- On the left is a pointer and on the right is a pointer
-- No syntax for specifying something is a field name
-- Thus you specify what the pointer is and C++ will automatically grab the field for you
-
-But consider:
+In this case, `...` in template actually represents a variable amount of arguments.
+- `Args` is a _sequence_ of type vars denoting the types of the actual args of `emplace_back`.
+- `args` is a _sequence_ of program vars denoting the actual args of `emplace_back`.
 
 ```C++
-unique_ptr<Posn> p {new Posn{1, 2}}; 
-unique_ptr<Posn> q = p;
-```
+Vector<Posn> v;
+v.emplace_back(3, 4);
+``` 
 
-Consider two pointers to the same object! Can't both delete it! (Undefined behaviour)
-
-
-**Solution:** Copying `unique_ptr`s are not allowed. Moving is ok though.
+**Problem:** args is being taken by value, can we take args by reference? (and should we take lvalue or rvalue reference?) for better efficiency.
+- When we were implementing `push_back`, there was only 1 argument, and it can only be either a lvalue or a rvalue. But now we have a sequence of them, which we could have a mixture of both lvalue and rvalue.
 
 ```C++
-template<typename T> class unique_ptr {
-    ...
-    public:
-        unique_ptr(const unique_ptr &other) = delete;
-        unique_ptr &operator=(const unique_ptr &other) = delete;
-        unique_ptr(unique_ptr &&other): p{other.p} { other.p = nullptr; }
-        unique_ptr &operator=(unique_ptr &&other) {
-            std::swap(p, other.p);
-            return *this;
-        }
-};
-```
-
-**Note:** This is how copying of streams is prevented.
-
-Emplacement for `unique_ptr`: `make_unique`
-
-```C++
-template <typename T, typename... Args> unique_ptr<T> make_unique(Args&&... args) {
-    return unique_ptr<T> { new T(std::forward<Args>(args)...) };
+template<typename... Args> void emplace_back(Args&&... args) {
+    increaseCap();
+    new(theVector + (n++)) T (args...);
 }
 ```
+**Note:** It looks like we are taking rvalue ref, but this is **NOT TRUE**.
+
+Special rules here: `Args&&` is a **universal reference** (officially: **forwarding reference**).
+- Can point to an lvalue or an rvalue.
+- When is a reference universal? Must have the form `T&&`, where `T` is the type being deduced for the current **template function call**.
 
 Ex.
-
 ```C++
-auto p = make_unique<Posn>(3,4);
+template<typename T> class C {
+    public:
+        template<typename U> void g(U&& x); // Universal
+        template<typename U> void h(const U&& x);   // Not universal (because of const)
+        void j(T&& x);  // Not universal (not being deduced, T is already known, and is a template parameter of a class, not a function)
+};
 ```
 
-`unique_ptr` is an example of the C++ idiom: **Resource Acquisition Is Initialization (RAII)**
-- Any resource that must be properly released (memory, file handle, window, etc.) should be wrapped in a stack-allocated object whose destructor frees it.
-- Ex. `unique_ptr`, `ifstream`/`ofstream` acquire the resource when the object is initialized and release it when the object's destructor runs.
+Now recall:
 
-C++ is one of the languages that don't have a garbage collector, and they don't plan on adding it.
-- One of the argument is that garbage collection only solve a part of the problem, it does not solve everything. Yes it cleans up your memory, but you memory is only one of the many things you need to clean up (file, network connection,...). 
-- Another thing is that garbage collecting can happen at any time - program must be stopped temporarily, memory must be cleaned, then resume again - which introduces some lags affecting program performance. With dtor, you know exactly when it's gonna happen, it's free and cheap, you don't really need to care about it.
+```C++
+class C {...};
+void f(C&& x) { // rvalue reference - x points to an rvalue, but x itself is an lvalue
+    g(x);   // x is passed as an lvalue to g
+}
+```
+
+If you want to preserve the fact that `x` refers to an rvalue, so that a "moving" version of `g` is called (if it exists):
+
+```C++
+void f(C&& x) {
+    g(std::move(x));
+}
+```
+
+In the case of `args`, we don't know if the args are lvalues, rvalues, or a mix.  
+Want to call `move` on `args` if and only if the args are rvalues.
+
+```C++
+template<typename... Args> void emplace_back(Args&&... args) {
+    increaseCap();
+    new(theVector + (n++)) T (std::forward<Args> (args)...);
+}
+```
+
+`std::forward` calls `std::move` if its argument is an rvalue reference, else does nothing,
+
+Now `args` is passed to `T`'s constructor with lvalue/rvalue information preserved. This technique is called **perfect forwarding**.
+
+Additional role on template functions.
+- Shorthand.
+- Auto notation.
+
+Ex. 
+```C++
+auto max(auto x, auto y){...}
+```
+
+Equivalent to
+
+```C++
+template <typename T, typename U> auto max(T x, U y) {...}
+```
+
+Just remember: When you see a function with a parameter type of `auto`, that function is a template function.
 
 ---
-[Less Copying << ](./problem_14.md) | [**Home**](../README.md) | [>> Is Vector Exception Safe?](./problem_16.md)
+[Actually ... I Want a Vector of Posns <<](./problem_14.md) | [**Home**](../README.md) | [>> Memory Management is Hard!](./problem_16.md)

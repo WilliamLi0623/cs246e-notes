@@ -1,4 +1,4 @@
-[I want to know what kind of Book I have << ](./problem_23.md) | [**Home**](../README.md) | [>> Shared Ownership](./problem_24.md)
+[What Kind of `Book` is This? <<](./problem_26.md) | [**Home**](../README.md) | [>> In Which We Challenge Problem 26](./problem_27.md)
 
 # A Big Unit on Object Oriented Design
 ## **2025-10-30**
@@ -1063,4 +1063,4 @@ class B {
 ```
 
 ---
-[I want to know what kind of Book I have << ](./problem_23.md) | [**Home**](../README.md) | [>> Shared Ownership](./problem_24.md)
+[What Kind of `Book` is This? <<](./problem_26.md) | [**Home**](../README.md) | [>> In Which We Challenge Problem 26](./problem_27.md)

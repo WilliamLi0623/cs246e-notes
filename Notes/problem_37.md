@@ -1,93 +1,69 @@
-[Logging <<](./problem_32.md) | [**Home**](../README.md) | [>> Policies](./problem_34.md) 
-# Problem 33: Generalize the Visitor Pattern! Part 2!
-## **2021-11-25**
+[Polymorphic Cloning <<](./problem_36.md) | [**Home**](../README.md) | [>> Policies](./problem_38.md)
 
-Recall - we generalized visitor to automatically create the `Visitor` superclass.
+# Problem 37: Logging
+## **2025-11-26**
 
-Now - use CRTP to add `accept` methods to the `Book` hierarchy.
+We want to encapsulate logging functionality and "add" it to any class.
 
-```cpp
-class AbstractBook {
-public: 
-    // ...
-    virtual void accept (BookVisitor& bv) = 0;
-    virtual ~AbstractBook() = default;
-};
+CRTP approach:
 
-template <typename C> class BookAcceptor : public AbstractBook {
+```C++
+template<typename T, typename Data> class Logger {
 public:
-    void accept(BookVisitor& bv) override {
-        bv.visit(*static_cast<C*>(this));
+    void loggedSet(Data x) {
+        std::cout << "Setting data to " << x << std::endl;
+        static_cast<T*>(this)->set(x);  // No virtual call overhead
     }
 };
 
-class Text : public BookAcceptor<Text> {/* ... */};
-// etc
-```
-- This acceptor is depending on the `Book` hierarchy (unnecessary coupling, still lots of boilerplate code)
-- `BookAcceptor` inherits from `AbstractBook` and accept a `BookVisitor`
-- If I want to make another acceptor for another visitor, I have to write all this again
-
-Let's abstract these:
-```cpp
-template <typename B, typename C, typename V> 
-class Acceptor : public B { // mixin class
+class Box: public Logger<Box, int> {
+    friend class Logger<Box, int>;
+    
+    int x;
+    void set(int y) { x = y; }
 public:
-    void accept(V& v) override { v.visit(*static_cast<C*>(this)); }
+    Box(): x{0} { loggedSet(0); }
 };
 
-class Text : public Acceptor<AbstractBook, Text, BookVisitor> {
-    // ...
-};
+Box b;
+b.loggedSet(100);
+// etc.
 ```
-- Now I don't need to write all those boilerplate code again, I can put this in a library and it would work on its own.
 
-So far, these things work because they don't have any field, but what if the abstract superclass has fields?
-```cpp
-class AbstractBook {
-    string title, author;
-    int length;
+Another approach:
+
+```C++
+class Box {
+    int x;
 public:
-    AbstractBook(string title, string author, int length);
-    virtual void accept(BookVisitor& bv) = 0;
-    virtual ~AbstractBook() = default;
+    Box(): x{0} {}
+    void set(int y) { x = y;}
 };
 
-template <typename B, typename C, typename V>
-class Acceptor : public B {
-    // same as above
-};
-
-class Text : public Acceptor<AbstractBook, Text, BookVisitor> {
-    string topic;
-    // ...
-};
-```
-- `AbstractBook` has fields, and so it has a non-trivial constructor, which must be called to initialize the `Text` object.
-- `Text` cannot call `AbstractBook`'s ctor because it is not the direct parent of `Text`. 
-- `Text` can only call `Acceptor`'s ctor
-- `Acceptor` cannot call `AbstractBook`'s ctor because it doesn't know what its parent is!
-    - Well, parent is `B`, but `B` could be anything.
-    - The intermediate class in this case is too generic so it cannot call the parent's ctor.
-- Good news! There is a one liner solution to this!
-```cpp
-template <typename B, typename C, typename V>
-class Acceptor : public B {
+// Mixin Inheritance
+template<typename T, typename Data> class Logger : public T {
 public:
-    using B::B; // here is this one line
-    void accept(V& v) override { v.visit(*static_cast<C*>(this)); }
+    void loggedSet(Data x) {
+        std::cout << "Setting data to " << x << std::endl;
+        set(x); // No vtable overhead
+    } 
 };
-```
-- The `using` line doesn't _just_ bring back the ctor into scope like what we used before (that wouldn't make sense anyway).
-- It brings all of the `B`'s ctors into scope within `Acceptor`, rename them into `Acceptor`, and simply passing through `B`'s actual ctors.
-- Now I can do
-```cpp
-Text::Text(string title, string author, int length, string topic) :
-    Acceptor{title, author, length}, topic{topic} {}
-```
 
-Exercise: apply this to the cloning problem.
+using BoxLogger = Logger<Box, int>;
+BoxLogger b;
+b.loggedSet(1);
+b.loggedSet(4);
+//etc.
+```
+- One way is logger on top, and the other is underneath
+- What to choose? Up to personal preference 
 
+**Mixin inheritance** - can mix and match subclass functionality without writing new subclasses, just write new "decorating" classes and inherit from them
+
+Note: if `SpecialBox` is a subclass of `Box`, then `SpecialBox` has no relation to `Logger<Box, int>`, nor is there any relationship between `Logger<SpecialBox, int>`, `Logger<Box, int>`.
+
+With the CRTP solution, `SpecialBox` is a subtype of `Logger<Box, int>`
+- Can specialize behaviour of virtual functions.
 
 ---
-[Logging <<](./problem_32.md) | [**Home**](../README.md) | [>> Policies](./problem_34.md) 
+[Polymorphic Cloning <<](./problem_36.md) | [**Home**](../README.md) | [>> Policies](./problem_38.md)

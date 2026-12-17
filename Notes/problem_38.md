@@ -1,8 +1,9 @@
-[Generalize the Visitor Pattern! Part 2! <<](./problem_33.md) | [**Home**](../README.md) | [>> Total Control](./problem_35.md) 
-# Problem 37: Policies
+[Logging <<](./problem_37.md) | [**Home**](../README.md) | [>> Total Control](./problem_39.md)
+
+# Problem 38: Policies
 ## **2025-11-26**
 
-Recall - [Problem 10](Notes/problem_10.md) talked about how we can make accessing array safe for `vector`.
+Recall - [Problem 11](./problem_11.md) talked about how we can make accessing array safe for `vector`.
 - We offered them a choice, either using `[]` (unchecked) or using `.at()` for bound checking.
 - What if the user wants to check access using `[]`?
 
@@ -51,6 +52,5 @@ int main() {
 }
 ```
 
-
 ---
-[Generalize the Visitor Pattern! Part 2! <<](./problem_33.md) | [**Home**](../README.md) | [>> Total Control](./problem_35.md) 
+[Logging <<](./problem_37.md) | [**Home**](../README.md) | [>> Total Control](./problem_39.md)

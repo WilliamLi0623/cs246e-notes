@@ -1,69 +1,62 @@
-[Polymorphic Cloning <<](./problem_31.md) | [**Home**](../README.md) | [>> Generalize the Visitor Pattern! Part 2!](./problem_33.md)
+[Resolving Method Overrides at Compile-Time <<](./problem_35.md) | [**Home**](../README.md) | [>> Logging](./problem_37.md)
 
-# Problem 36: Logging
+# Problem 36: Polymorphic Cloning
+## **2025-11-25**
+
+```C++
+Book *pb = ...;
+Book *pb2 = // I want an exact copy of *pb;
+```
+
+Can't call constructor directly - Don't know what `*pb` is, therefore don't know which constructor to call.
+
+**Standard Solution:** virtual `clone` method - Prototype Pattern.
+
+```C++
+class Book {
+    // ...
+public:
+    virtual Book* clone() { return new Book{*this}; }
+};
+
+class Text: public Book {
+    // ...
+public:
+    Text* clone() override { return new Text{*this}; }
+};
+
+// Comic - similar
+```
+
+- Having different return type is fine (i.e, different signature) since `Text` and `Comic` would still be a subclass of `Book`.
+
 ## **2025-11-26**
 
-We want to encapsulate logging functionality and "add" it to any class.
+Boilerplate code - Can we reuse it?
 
-CRTP approach:
-
-```C++
-template<typename T, typename Data> class Logger {
-public:
-    void loggedSet(Data x) {
-        std::cout << "Setting data to " << x << std::endl;
-        static_cast<T*>(this)->set(x);  // No virtual call overhead
-    }
-};
-
-class Box: public Logger<Box, int> {
-    friend class Logger<Box, int>;
-    
-    int x;
-    void set(int y) { x = y; }
-public:
-    Box(): x{0} { loggedSet(0); }
-};
-
-Box b;
-b.loggedSet(100);
-// etc.
-```
-
-Another approach:
+Works better with an abstract base class:
 
 ```C++
-class Box {
-    int x;
+class AbstractBook {
 public:
-    Box(): x{0} {}
-    void set(int y) { x = y;}
+    virtual AbstractBook *clone() = 0;
+    virtual ~AbstractBook();
 };
 
-// Mixin Inheritance
-template<typename T, typename Data> class Logger : public T {
+template<typename T> class Book_cloneable : public AbstractBook {
 public:
-    void loggedSet(Data x) {
-        std::cout << "Setting data to " << x << std::endl;
-        set(x); // No vtable overhead
-    } 
+    T* clone() override { return new T{static_cast<T&>(*this)}; } // CRTP
 };
 
-using BoxLogger = Logger<Box, int>;
-BoxLogger b;
-b.loggedSet(1);
-b.loggedSet(4);
-//etc.
+class Book : public Book_cloneable<Book> {};
+class Text : public Book_cloneable<Text> {};
+class Comic : public Book_cloneable<Comic> {};
 ```
-- One way is logger on top, and the other is underneath
-- What to choose? Up to personal preference 
 
-**Mixin inheritance** - can mix and match subclass functionality without writing new subclasses, just write new "decorating" classes and inherit from them
-
-Note: if `SpecialBox` is a subclass of `Box`, then `SpecialBox` has no relation to `Logger<Box, int>`, nor is there any relationship between `Logger<SpecialBox, int>`, `Logger<Box, int>`.
-
-With the CRTP solution, `SpecialBox` is a subtype of `Logger<Box, int>`
-- Can specialize behaviour of virtual functions.
+Looks good, this works better with a flat hierarchy. However, this cloning method is not generic enough:
+- It's tightly coupled to the `Book` hierarchy. If I want to write another class with cloning, I would need to rewrite all these again
+- Reason: `Book_cloneable` is inheriting from `AbstractBook`
+- Solution: use what we would learn in [Generalize the Visitor Pattern! Part 2!](./visitor_pattern_2.md)
 
 ---
-[Polymorphic Cloning <<](./problem_31.md) | [**Home**](../README.md) | [>> Generalize the Visitor Pattern! Part 2!](./problem_33.md)
+[Resolving Method Overrides at Compile-Time <<](./problem_35.md) | [**Home**](../README.md) | [>> Logging](./problem_37.md)

@@ -1,78 +1,71 @@
-[Variants Revisited <<](./problem_32.md) | [**Home**](../README.md) | [>> Variants Revisited](./problem_34.md)
-# Problem 33 - Collecting Stats
-## **2025-11-25**
+[Move / Forward Implementation <<](./problem_32.md) | [**Home**](../README.md) | [>> Collecting Stats](./problem_34.md)
 
-I want to know how many `Student`s I created.
+# Problem 33 - Variants Revisited
+## **2025-11-20**
+
+Core idea: Turn `variant<T1, ..., Tn>` into a union with fields of type `T1, ..., Tn`.
 
 ```C++
-class Student {
-    int assns, mt, final;
-    inline static int count = 0; // static - associated with the class - not one per object
-public:
-    Student (...) { ++count; }
-    static int getCount() { return count; } // static member functions - they have no `this`, can only access static members or call static member functions
+template<typename... Types> union variant_base {};
+
+template<typename First, typename ... Rest> union variant_base {
+    First first;
+    variant_base<Rest...> rest;
 };
+    
+template<typename... Types> struct variant {
+    variant_base<Types... u>;
+    size_t index;
+}
 ```
 
-Before `C++17`, need to define static fields outside the class:
+Now we need `get<N>`:
+- Return the `N`th item of the variant, if the discriminator is equal to `N`.
+- Return type is the type of the `N`th item.
+  - Hence why `get<N>` is a template - for each `N`, `get<N>` produces a different return type.
 
 ```C++
-int Student::count = 0;
+template<size_t N, typename... Types> constexpr variant_alternative_t<N, variant<Types...>>& get(variant<Types...>& v);
 ```
 
-Now with `inline static`, can define and initialize inside the class.
+Note that `get` take s `size_t N` and a pack of types `Types...`.
+
+`Types` is deducible from the arguments, `N` is not.
+
+Therefore `N` must be supplied rest need not be. Hence `get<N>(v)`.
 
 ```C++
-Student s1{...}, s2{...}, s3{...};
+template<size_t N, typename Variant> struct variant_alternative;
 
-std::cout << Student::getCount(); // prints 3
+template<size_t N, typename First, typename... Rest> struct variant_alternative<N, variant<First, Rest...>> : variant_alternative<N-1, variant<Rest...>> {};
+
+template<typename First, typename... Rest> struct variant_alternative<0, variant<First, Rest...>> {
+    using type = First;
+}
+
+template<size_t N, typename Variant> using variant_alternative_t = typename variant_alternative<N, Variant>::type;
+
+template<size_t N, typename... Types> constexpr variant_alternative_t<N, variant<Types...>>& get(variant<Types...>& v) {
+    if (v.index != N) {
+        // throw some exception
+    } else {
+        return get_helper<N>(v.u);
+    }
+}
+
+template<size_t N, typename... Types> constexpr variant_alternative_t<N, variant<Types...>>& get_helper(variant_base<Types...>& u);
+
+template<size_t N, typename First, typename... Rest> constexpr variant_alternative_t<N, variant<First, Rest...>>& get_helper(variant_base<First, Rest...>& u) {
+    return get_helper<N-1>(u.rest);
+}
+
+template<typename... Types> constexpr variant_alternative_t<0, variant<Types...>>& get_helper(variant_base<Types...>& u) {
+    return u.first;
+}
 ```
 
-Now, I want to count objects in other classes. How can we abstract this solution into a reusable code?
-
-```C++
-template<typename T> struct Count {
-    inline static int count = 0;
-    Count() { ++count; }
-    Count (const Count &) { ++count; }
-    Count (Count &&) { ++count; }
-    ~Count() { --count; }
-    static int getCount() { return count; }
-};
-```
-
-```C++
-class Student : Count<Student> {
-    int assns, mt, final;
-public:
-    Student (...): ... {}
-    using Count::getCount; // bring getCount into Student's scope
-};
-```
-
-**Private Inheritance**
-  - Inherits `Count`'s implementation without creating an "is-a" relationship.
-  - Members of  `Count` become private in `Student`.
-
-Now we can easily add it to other classes:
-
-```C++
-class Book : Count<Book> {
-    // ...
-    public:
-        using Count<Book>::getCount;
-};
-```
-
-Why is `Count` a template?
-- So that for each class `C`, `class C : Count<C>` creates a new, unique instantiation of `Count`, for each `C`.
-
-Gives class `C`  its own `count`, vs. sharing one counter for all subclasses.
-
-This technique - Inheriting from a tamplate specialized by yourself.
-- May look weird, but happens enough to have its own name: **Curiously Recurring Template Pattern (CRTP)**.
-  
-What is `CRTP` good for?
+Exercise: Try type_based `get`. E.g. `get<int>(v)`.
+- Complication: It's an error to call `get` if the requested type occurs more than once in the variant.
 
 ---
-[Variants Revisited <<](./problem_32.md) | [**Home**](../README.md) | [>> Resolving Method Overrides at Compile-Time](./problem_34.md)
+[Move / Forward Implementation <<](./problem_32.md) | [**Home**](../README.md) | [>> Collecting Stats](./problem_34.md)

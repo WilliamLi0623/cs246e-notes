@@ -1,3 +1,5 @@
+[Ownership of Strings (C++17) <<](./discussion_9.md) | [**Home**](../README.md) | [>> std::variant revisited](./discussion_11.md)
+
 # Discussion 10: fold expression (C++17)
 
 ## 2021/11/17
@@ -54,6 +56,5 @@ void multi_push_back(vector<T> &v, Args... objs) {
 ```
 - This will be compiled to tail recursive functions
 
-
-
-
+---
+[Ownership of Strings (C++17) <<](./discussion_9.md) | [**Home**](../README.md) | [>> std::variant revisited](./discussion_11.md)

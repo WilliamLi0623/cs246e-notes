@@ -1,4 +1,5 @@
-[Input/Output <<](./problem_1.md) | [**Home**](../README.md) | [>> Linear Collections and Modularity](./problem_3.md) 
+[Program Input/Output <<](./problem_1.md) | [**Home**](../README.md) | [>> Linear Collections and Modularity](./problem_3.md)
+
 # Problem 2: Separate compilation
 ## **2025-09-04**
 Put echo in its own module
@@ -156,4 +157,4 @@ Now, all we need to keep track of is `OBJECTS` and `EXEC`.
 Always use makefiles. Create MakeFile before we start coding.
 
 ---
-[Input/Output <<](./problem_1.md) | [**Home**](../README.md) | [>> Linear Collections and Modularity](./problem_3.md) 
+[Program Input/Output <<](./problem_1.md) | [**Home**](../README.md) | [>> Linear Collections and Modularity](./problem_3.md)

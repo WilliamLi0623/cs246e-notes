@@ -1,6 +1,6 @@
-[**Home**](../README.md)
+[**Home**](../README.md) | [>> Recursive Descent](./tutorial_7.md)
 
-#Valgrind + GBD
+# Valgrind + GDB
 **2017-09-27**
 
 - Examples of Memory Errors (undefined behaviour)
@@ -64,3 +64,6 @@ Now we get information of where memory was allocated but wasn't freed
     - Move forward one line
 - `step`
     - Move forward one line and step into function calls
+
+---
+[**Home**](../README.md) | [>> Recursive Descent](./tutorial_7.md)

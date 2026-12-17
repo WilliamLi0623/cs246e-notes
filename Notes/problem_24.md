@@ -1,146 +1,66 @@
-[If a Class Has No Objects << ](./problem_23.md) | [**Home**](../README.md) | [>> What Kind of `Book` is This?](./problem_25.md)
+[I'm Leaking! <<](./problem_23.md) | [**Home**](../README.md) | [>> The Copier is Broken (Again)](./problem_25.md)
 
-# Problem 24 - The Copier is Broken (Again)
-## **2025-10-29**
-
-How do copies and moves interact with inheritance?
-
-**Copy constructor:** 
+# Problem 24 - If a Class Has No Objects
+## **2025-10-28**
 
 ```C++
-Text::Text(const Text &other): Book{other}, topic{other.topic} {}
-```
+class Student {
+    public:
+        virtual float fees() const;
+};
 
-**Move constructor:** 
+class RegularStudent: public Student {
+    public:
+        float fees() const override;    // Regular student fees
+}
 
-```C++
-Text::Text(Text &&other): 
-    Book{std::move(other)}, 
-    topic{std::move(other.topic)} {}
-```
-
-We can still call `std::move(other.topic)` even though we already moved other because `std::move(other)` only took the "`Book` part", leaving `other.topic` behind.
-
-**Copy assignment:**
-
-```C++
-Text &Text::operator=(const Text& other) {
-    Book::operator=(other);
-    topic = other.topic;
+class CoopStudent: public Student {
+    public:
+        float fees() const override;    // Co-op student fees
 }
 ```
 
-**Move assignment:**
+What should `Student::fees` do?
+
+Don't know - every `Student` should either be `RegularStudent` or `CoopStudent`.
+
+**Solution:** explicitly give `Student::fees` no implementation.
 
 ```C++
-Text &Text::operator=(Text&& other) {
-    Book::operator=(std::move(other));
-    topic = std::move(other.topic);
-}
-```
-
-- We don't do unified assignment here, because it would cause problem later, not necesarily for `Text`, but probably for `Book`, because it doesn't work that well when you have inheritance, because pass-by-value implies slicing. We want to avoid that.
-
-But consider:
-
-```C++
-Book *b1 = new Text{...};  // Author1 writes about BASIC
-Book *b2 = new Text{...};  // Author2 writes C++
-
-// what happens here???
-*b1 = *b2;
-```
-
-What happens? Now Author2 writes about BASIC and Author1 writes about C++:
-- Only the book part gets copied.
-- **Partial Assignment**.
-- `topic` doesn't match `title` and `author` - as a `Book` this is valid, as a `Text` it is corrupted.
-
-Possible solution: make `operator=` virtual.
-
-```C++
-class Book {
-        // ...
+class Student {
     public:
-        virtual Book &operator=(const Book &other);
-        // ...
-};
-
-class Text: public Book {
-        // ...
-    public:
-        Text &operator=(const Text &other) override;
-        // ...
+        virtual float fees() const = 0; // must set it = 0, Stroustrup said 0 means there is no body
 };
 ```
 
-Doesn't actually compile, `Text &operator=` must take a `Book` or it's not an override (method signatures differ).
-
-```C++
-class Text: public Book {
-        ...
-    public:
-        Text &operator=(const Book &other) override;
-        ...
-};
-```
+`Student` is an **abstract class**  
+`fees()` is a **pure virtual method**
 
 - <details open>
-  <summary>Rants</summary>
-
-  - We are coming up a fundamental flaw in OOP. It exists in every strongly-typed OOP languages, not just C++.
-  - If a language does not accept `Book` there, that language is flawed.
-  - Public inheritance represents "is of" relationship (`Text` is a special kind of `Book`, everything you can do with a `Book`, you can do with `Text` too).
+  <summary>Rant</summary>
+  
+  - In Java, there would be a `abstract` keyword, however this is not the case in C++, because C++ is an older language, other "newer" can add anything they want.
   </details>
 
-But then we could pass a `Comic` which is also a problem. We will revisit this later.
+Abstract classes cannot be instantiated:
 
-Also note that we can return a `Text &` as opposed to a `Book &` in `class Text`. This is because we're returning a reference of a subclass, which is allowed.
-
-**Another solution:** Make all superclasses abstract.
-
-Instead of:
-
-- `Book`
-    - `Text`
-    - `Comic`
-  
-We want:
-- _`AbstractBook`_
-    - `NormalBook`
-    - `Text`
-    - `Comic`
-
-```C++ 
-class AbstractBook {
-    // ...
-    protected:
-        AbstractBook &operator=(AbstractBook other) { ... } // Non-virtual
-    public:
-        // ...
-        virtual ~AbstractBook() = 0;
-};
-
-AbstractBook::~AbstractBook() {}
-
-class Text: public AbstractBook {
-    string topic;
-    public:
-        Text &operator=(const Text &other) {
-            AbstractBook::operator=(other);
-            topic = other.topic;
-            return *this;
-        }
-};
+```C++
+Student s;  // ERROR
+Student *s = new Student;   // ERROR
 ```
 
-Since `operator=` is non-virtual, there is no mixed assignment!
+Can point to instances of **concrete classes** (non-abstract classes):
 
-`AbstractBook::operator=` not accessible to outsiders, therfore there is no partial assignment.
+```C++
+Student *s = new RegularStudent;
+```
 
-Now `*b1 = *b2` won't compile.
+Subclasses of abstract classes are also abstract, unless they implement every pure virtual method in the superclass.
 
-Basically saying, before you assign something, understand what you're assigning and do it directly rather than through your superclass.
+Abstract classes
+- Used to organize concrete classes.
+- Can contain common fields/methods and default implementation (not need to be overridden).
+- Can give partial implementation.
 
 ---
-[If a Class Has No Objects << ](./problem_23.md) | [**Home**](../README.md) | [>> What Kind of `Book` is This?](./problem_25.md)
+[I'm Leaking! <<](./problem_23.md) | [**Home**](../README.md) | [>> The Copier is Broken (Again)](./problem_25.md)

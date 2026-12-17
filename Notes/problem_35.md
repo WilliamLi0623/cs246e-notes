@@ -1,62 +1,79 @@
-[Resolving Method Overrides at Compile-Time <<](./problem_30.md) | [**Home**](../README.md) | [>> Logging](./problem_32.md)
+[Collecting Stats <<](./problem_34.md) | [**Home**](../README.md) | [>> Polymorphic Cloning](./problem_36.md)
 
-# Problem 35: Polymorphic Cloning
-**2025-11-25**
+# Problem 35 - Resolving Method Overrides at Compile-Time
+## **2025-11-25**
 
-```C++
-Book *pb = ...;
-Book *pb2 = // I want an exact copy of *pb;
-```
-
-Can't call constructor directly - Don't know what `*pb` is, therefore don't know which constructor to call.
-
-**Standard Solution:** virtual `clone` method - Prototype Pattern.
+**Recall:** Template Method Pattern
 
 ```C++
-class Book {
-    // ...
-public:
-    virtual Book* clone() { return new Book{*this}; }
+class Turtle {
+    public:
+        void draw() {
+            drawHead();
+            drawShell();
+            drawFeet();
+        }
+    private:
+        void drawHead();
+        virtual void drawShell() = 0;   // vtable lookup
+        void drawFeet();
 };
 
-class Text: public Book {
-    // ...
-public:
-    Text* clone() override { return new Text{*this}; }
+class RedTurtle: public Turtle {
+    void drawShell() override;
 };
-
-// Comic - similar
 ```
 
-- Having different return type is fine (i.e, different signature) since `Text` and `Comic` would still be a subclass of `Book`.
+- Is there a way to avoid vtable lookup?
 
-**2025-11-26**
-
-Boilerplate code - Can we reuse it?
-
-Works better with an abstract base class:
+**Consider:**
 
 ```C++
-class AbstractBook {
-public:
-    virtual AbstractBook *clone() = 0;
-    virtual ~AbstractBook();
+template<typename T> class Turtle {
+    public:
+        void draw() {
+            drawHead();
+            static_cast<T*>(this)->drawShell();
+            drawFeet();
+        }
+    private:
+        void drawHead();
+        void drawFeet();
 };
 
-template<typename T> class Book_cloneable : public AbstractBook {
-public:
-    T* clone() override { return new T{static_cast<T&>(*this)}; } // CRTP
+class RedTurtle: public Turtle<RedTurtle> {
+    friend class Turtle;
+    void drawShell();
 };
 
-class Book : public Book_cloneable<Book> {};
-class Text : public Book_cloneable<Text> {};
-class Comic : public Book_cloneable<Comic> {};
+class GreenTurtle: public Turtle<GreenTurtle> {
+    friend class Turtle;
+    void drawShell();
+};
 ```
 
-Looks good, this works better with a flat hierarchy. However, this cloning method is not generic enough:
-- It's tightly coupled to the `Book` hierarchy. If I want to write another class with cloning, I would need to rewrite all these again
-- Reason: `Book_cloneable` is inheriting from `AbstractBook`
-- Solution: use what we would learn in [problem 33](Notes/problem_33.md)
+No virtual method methods, no vtable lookup.
+- Drawback: no relationship between `RedTurtle` and `GreenTurtle`
+    - Can't store a mix of them in a container.
+
+1. Can give `Turtle` a parent:
+
+```C++
+template<typename T> class Turtle: public Enemy { ... };
+```
+
+Then can store `RedTurtles` and `GreenTurtles`
+- There is no `draw` method in `Enemy`.
+- You could give Enemy a virtual `draw` method, but then you have vtables.
+
+```C++
+class Enemy {
+    public:
+        virtual void draw() = 0;
+};
+```
+
+2. OR - Use a `variant`
 
 ---
-[Resolving Method Overrides at Compile-Time <<](./problem_30.md) | [**Home**](../README.md) | [>> Logging](./problem_32.md)
+[Collecting Stats <<](./problem_34.md) | [**Home**](../README.md) | [>> Polymorphic Cloning](./problem_36.md)

@@ -1,3 +1,5 @@
+[If/Switch Initializations <<](./discussion_2.md) | [**Home**](../README.md) | [>> Structure Bindings (C++17)](./discussion_4.md)
+
 # Discussion 3: The Spaceship Operator (C++20)
 
 Inspiration: remember what is was like to compare strings in C:
@@ -133,3 +135,5 @@ Note:
 - if only operator `<=>` is defined, then all 6 relational operators will be rewritten in terms of `<=>`.
 - however, if operator `==` is defined, then it will be used for `==` and `!=`.
 
+---
+[If/Switch Initializations <<](./discussion_2.md) | [**Home**](../README.md) | [>> Structure Bindings (C++17)](./discussion_4.md)
