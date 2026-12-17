@@ -1,3 +1,5 @@
+[Concepts (C++20) - Ross's Lecture! <<](./discussion_12.md) | [**Home**](../README.md)
+
 # Discussion 13: constexpr if (C++17)
 
 Recall the iterator advance that we wrote in lectures.
@@ -31,3 +33,6 @@ template<Types Iter> Iter advance(Iter it, int n) {
 }
 ```
 - This works now!
+
+---
+[Concepts (C++20) - Ross's Lecture! <<](./discussion_12.md) | [**Home**](../README.md)

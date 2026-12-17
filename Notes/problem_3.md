@@ -1,4 +1,4 @@
-[Separate compilation <<](./problem_2.md) | [**Home**](../README.md) | [>> Linear Collections and Memory Management](./problem_4.md) 
+[Separate compilation <<](./problem_2.md) | [**Home**](../README.md) | [>> Linear Collections and Memory Management](./problem_4.md)
 
 # Problem 3: Linear Collections and Modularity
 ## **2025-09-09**
@@ -232,4 +232,4 @@ namespace List {
 Exception: adding members to namespace `std` is not permitted.
 
 ---
-[Separate compilation <<](./problem_2.md) | [**Home**](../README.md) | [>> Linear Collections and Memory Management](./problem_4.md) 
+[Separate compilation <<](./problem_2.md) | [**Home**](../README.md) | [>> Linear Collections and Memory Management](./problem_4.md)

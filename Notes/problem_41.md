@@ -1,7 +1,7 @@
-[I want total control over vectors and lists <<](./problem_36.md) | [**Home**](../README.md) | [>> I want a (tiny bit) smaller vector class](./problem_38.md) 
+[Total Control over Vectors and Lists <<](./problem_40.md) | [**Home**](../README.md) | [>> I want a (tiny bit) smaller vector class](./problem_42.md)
 
-# Problem 40: A Fixed-Size Object Allocator
-## **2021-11-27**
+# Problem 41: A Fixed-Size Object Allocator
+## **2025-11-27**
 
 As an example of how a custom allocator can be very fast, we'll write a fixed size object allocator.
 
@@ -207,4 +207,4 @@ Also:
           - Derived class can have its own allocator
 
 ---
-[I want total control over vectors and lists <<](./problem_36.md) | [**Home**](../README.md) | [>> I want a (tiny bit) smaller vector class](./problem_38.md) 
+[Total Control over Vectors and Lists <<](./problem_40.md) | [**Home**](../README.md) | [>> I want a (tiny bit) smaller vector class](./problem_42.md)

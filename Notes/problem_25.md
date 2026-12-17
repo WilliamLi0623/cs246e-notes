@@ -1,128 +1,146 @@
-[The Copier is Broken (Again) << ](./problem_24.md) | [**Home**](../README.md) | [>> A big unit on Object Oriented Design](./object_oriented_design.md)
+[If a Class Has No Objects <<](./problem_24.md) | [**Home**](../README.md) | [>> What Kind of `Book` is This?](./problem_26.md)
 
-# Problem 25: What Kind of `Book` is This?
+# Problem 25 - The Copier is Broken (Again)
 ## **2025-10-29**
 
-**For simplicity:** Assume the old book hierarchy.
+How do copies and moves interact with inheritance?
+
+**Copy constructor:** 
+
+```C++
+Text::Text(const Text &other): Book{other}, topic{other.topic} {}
+```
+
+**Move constructor:** 
+
+```C++
+Text::Text(Text &&other): 
+    Book{std::move(other)}, 
+    topic{std::move(other.topic)} {}
+```
+
+We can still call `std::move(other.topic)` even though we already moved other because `std::move(other)` only took the "`Book` part", leaving `other.topic` behind.
+
+**Copy assignment:**
+
+```C++
+Text &Text::operator=(const Text& other) {
+    Book::operator=(other);
+    topic = other.topic;
+}
+```
+
+**Move assignment:**
+
+```C++
+Text &Text::operator=(Text&& other) {
+    Book::operator=(std::move(other));
+    topic = std::move(other.topic);
+}
+```
+
+- We don't do unified assignment here, because it would cause problem later, not necesarily for `Text`, but probably for `Book`, because it doesn't work that well when you have inheritance, because pass-by-value implies slicing. We want to avoid that.
+
+But consider:
+
+```C++
+Book *b1 = new Text{...};  // Author1 writes about BASIC
+Book *b2 = new Text{...};  // Author2 writes C++
+
+// what happens here???
+*b1 = *b2;
+```
+
+What happens? Now Author2 writes about BASIC and Author1 writes about C++:
+- Only the book part gets copied.
+- **Partial Assignment**.
+- `topic` doesn't match `title` and `author` - as a `Book` this is valid, as a `Text` it is corrupted.
+
+Possible solution: make `operator=` virtual.
+
+```C++
+class Book {
+        // ...
+    public:
+        virtual Book &operator=(const Book &other);
+        // ...
+};
+
+class Text: public Book {
+        // ...
+    public:
+        Text &operator=(const Text &other) override;
+        // ...
+};
+```
+
+Doesn't actually compile, `Text &operator=` must take a `Book` or it's not an override (method signatures differ).
+
+```C++
+class Text: public Book {
+        ...
+    public:
+        Text &operator=(const Book &other) override;
+        ...
+};
+```
+
+- <details open>
+  <summary>Rants</summary>
+
+  - We are coming up a fundamental flaw in OOP. It exists in every strongly-typed OOP languages, not just C++.
+  - If a language does not accept `Book` there, that language is flawed.
+  - Public inheritance represents "is of" relationship (`Text` is a special kind of `Book`, everything you can do with a `Book`, you can do with `Text` too).
+  </details>
+
+But then we could pass a `Comic` which is also a problem. We will revisit this later.
+
+Also note that we can return a `Text &` as opposed to a `Book &` in `class Text`. This is because we're returning a reference of a subclass, which is allowed.
+
+**Another solution:** Make all superclasses abstract.
+
+Instead of:
 
 - `Book`
     - `Text`
     - `Comic`
+  
+We want:
+- _`AbstractBook`_
+    - `NormalBook`
+    - `Text`
+    - `Comic`
 
-- **C-style Casting**:
-    - `(type) expr`.
-    - Forces `expr` to be treated as type `type`.
-    - Ex. 
-        ```C++
-        int *p;
-        int q = (int) p;
-        ```
-    - Very easy to be a source of error.
-    - Very difficult to search for.
+```C++ 
+class AbstractBook {
+    // ...
+    protected:
+        AbstractBook &operator=(AbstractBook other) { ... } // Non-virtual
+    public:
+        // ...
+        virtual ~AbstractBook() = 0;
+};
 
-### **The `C++` casting operators - _4 operators_**:
-- **`static_cast`:** For conversion **with** well-defined semantics.
-    - Ex. 
-        ```C++
-        void f(int a); 
-        void f(double d);
-        int x;
-        f(static_cast<double>(x));
-        ```
-    - Ex. 
-        ```C++
-        // superclass pointer to a subclass pointer
-        Book *b = new Text { ... };
-        Text *t = static_cast<Text *>(b);
-        ```
-    - **Important**: You have to know that `b` really points to a `Text`, otherwise it is not safe, undefined behaviour.
-    - Telling the compiler "Trust me, I know what I'm doing".
-- **`reinterpret_cast`:** For casts **without** well-defined semantics.
-    - Unsafe, implementation-dependent, "weird" casts (therefore unportable)
-    - Ex. 
-        ```C++
-        Book *b = new Book { ... };
-        vector<int> *v = reinterpret_cast<vector<int> *>(b);
-        ```
-    - There is no expected behaviour from this.
-    - Telling the compiler "I trust YOU, I think I know what you are doing".
-- **`const_cast`:** for adding/removing const
-    - The only C++ cast that can "cast away `const`".
-    - If item is still in read-only memory, it's still read only.
-    - Ex. 
-        ```C++
-        void g(Book &b);    // Suppose we know g won't change b, in the circumstances f would call it.
-        void f(const Book &b) {
-            g(const_cast<Book &>(b));
-        }
-        ```
-    - <details open> <summary>Rant</summary>
-        - When writing code that is having compile errors, the program is usually divided into 2 parts, correctly written `const`, and incorrectly written `const`.
-        - Imagine we lay them flat into like an array, there would be a boundary between them. That boundary would be the indicator of whether we have fixed everything or not.
-        - Now, whenever we fix one thing, that boundary move a little bit, so now we have more correctly written code and incorrectly written code.
-        - But if the program is huge, this might take forever.
-        - People usually use `const_cast` to break this boundary, assuming they know what they are doing.
-      </details>
-- **`dynamic_cast`:**  `Book *pb = ...`
-    - What if we _don't_ know whether `pb` points to a `Text`?
-    - Then `static_cast` is not safe.
-        ```C++
-        Text *pt = dynamic_cast<Text*>(pb);
-        ```
-    - If `*pb` is a `Text` or a subclass of `Text`, cast succeeds. `pt` points at the object, else `pt = nullptr` (it fails).
-        ```C++
-        if (pt) { 
-            // ... 
-            pt->getTopic();
-            // ... 
-        }
-        else { // Not a Text
-            // ...
-        }
-        ```
-    - Ex.
-        ```C++
-        void whatIsIt(Book *pb) {    
-            if (dynamic_cast<Text*>(pb)) cout << "Text";
-            else if (dynamic_cast<Comic*>(pb)) cout << "Comic";
-            else cout << "Book";
-        }
-        ```
-        - **Not good style**, even though you can write it like this, what happens when you (or someone else) create a new `Book` type, and they did not know about this method / you forget?
-        - <details open>
-            <summary> Rant </summary>
-            - We can go as far as saying what we did there is the exact opposite of object oriented programming.
-            - OOP is about the idea of having this superclass abstraction, you can have a number of things inherit from it and you don't need to know what they are.
-            - All your client code works for the super class, and you get specialized behaviour through virtual methods.
-            - THIS IS BRUTALLLL!!!
-          </details>
-    - Dynamic reference casting:
-        ```C++
-        Book *pb = ____;
-        Text &t = dynamic_cast<Text &>(*pb);
-        if (*pb is a Text) // ok
-        else // throws std::bad_cast
-        ```
-    - **Note:** Dynamic casting works by accessing an object's **Run-Time Type Information (RTTI)**, this is stored in the vtable for the class.
-        - This means we can only `dynamic_cast` on classes/objects that have at least one virtual method.
-    - Dynamic reference casting offers a possible solution to take polymorphic assignment problem:
-        ```C++
-        Text &Text::operator=(const Book &other) { // Virtual
-            Text &textother = dynamic_cast<const Text &>(other);  // Throws if other is not a Text
-            Book::operator=(textother);
-            topic = textother.topic;
+AbstractBook::~AbstractBook() {}
+
+class Text: public AbstractBook {
+    string topic;
+    public:
+        Text &operator=(const Text &other) {
+            AbstractBook::operator=(other);
+            topic = other.topic;
             return *this;
         }
-        ```
+};
+```
 
+Since `operator=` is non-virtual, there is no mixed assignment!
 
-### **Performance comparison:**
-- `dynamic_cast` is expensive because of vtable lookup.
-- `reinterpret_cast` and `const_cast` should be O(0), as they're just a change in type, which has no run-time representation. 
-- `static_cast` can be O(0), and would be in the normal case of casting superclass pointer to subclass pointer. 
-  - But for numeric types, e.g., `int` <--> `float`, that conversion does have a small O(1) cost. 
-  - And in the case of casting between superclass and subclass pointers under multiple inheritance, `static_cast` should have the cost of shifting a pointer, which is cheap under non-virtual inheritance, and may involve a vtable lookup under virtual inheritance.
+`AbstractBook::operator=` not accessible to outsiders, therfore there is no partial assignment.
 
+Now `*b1 = *b2` won't compile.
+
+Basically saying, before you assign something, understand what you're assigning and do it directly rather than through your superclass.
 
 ---
-[The Copier is Broken (Again) << ](./problem_24.md) | [**Home**](../README.md) | [>> A big unit on Object Oriented Design](./object_oriented_design.md)
+[If a Class Has No Objects <<](./problem_24.md) | [**Home**](../README.md) | [>> What Kind of `Book` is This?](./problem_26.md)

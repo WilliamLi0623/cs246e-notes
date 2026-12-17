@@ -1,6 +1,6 @@
-[Policies <<](./problem_34.md) | [**Home**](../README.md) | [>> I want total control over vectors and lists](./problem_36.md) 
+[Policies <<](./problem_38.md) | [**Home**](../README.md) | [>> Total Control over Vectors and Lists](./problem_40.md)
 
-# Problem 38: Total Control
+# Problem 39: Total Control
 ## **2025-11-26**
 
 C++ lets you control lots of things.
@@ -176,4 +176,4 @@ So you need _both_ a standard and a specialized `operator delete`.
 Customizing array allocation - overload `operator new[]` and `operator delete[]`.
 
 ---
-[Policies <<](./problem_34.md) | [**Home**](../README.md) | [>> I want total control over vectors and lists](./problem_36.md) 
+[Policies <<](./problem_38.md) | [**Home**](../README.md) | [>> Total Control over Vectors and Lists](./problem_40.md)

@@ -1,127 +1,156 @@
-[I Want an Even Faster Vector <<](./problem_30.md) | [**Home**](../README.md) | [>> Variants Revisited](./problem_32.md)
+[Do You Expect Me to be Able to Do Something Like That? <<](./problem_30.md) | [**Home**](../README.md) | [>> Move / Forward Implementation](./problem_32.md)
 
-# Problem 31: Move / Forward Implementation
+# Problem 31: I Want an Even Faster Vector
+## **2025-11-19**
+
+In the good old days of C, you could copy an array (even an array of structs!) very quickly by calling a function `memcpy` (similar to `strcpy`, but for arbitrary memory, not just characters).
+
+`memcpy` was probably written in assembly, and was as fast as the machine could possibly be.
+
+Now in C++, copies invoke copy constructors, which are costly function calls.
+
+Can we go back to these simpler times?
+
+In C++, a type is considered **POD (plain old data)** if it:
+- Has a trivial default constructor (equiv. to `= default`).
+- Is trivially copyable.
+  - Big 5 all have default implementations.
+- Is standard layout.
+    - No virtual methods or bases.
+    - All members have the same visibility.
+    - No reference members.
+    - No fields in both class & subclass, or in more than one base class.
+
+For POD types, semantics is compatible with C, and `memcpy` is safe to use.
+
+How can we use it? - Only safe to use if `T` is a POD type
+
 ## **2025-11-20**
 
-`std::move` - First attempt:
+_One option:_
 
 ```C++
-template <typename T> T&& move(T &&x) {
-    return static_cast<T&&>(x);
+template<typename T> class vector {
+private:
+    size_t n, cap;
+    T *theVector;
+public:
+    // ...
+    vector(const vector &other): 
+        theVector{static_cast<T*>(operator new (other.n * sizeof(T)))}, n{other.n}, cap{other.cap} {
+        // value is true if T is pod, false otherwise
+        if (std::is_pod_v<T>) {
+            memcpy(theVector, other.theVector, n * sizeof(T));
+        } else {
+            // as before
+        }
+    }
 }
 ```
 
-Doesn't quite work, `T&&` is a universal reference, not rvalue reference. If `T` is deduced to be an lvalue reference, then `T&&` is an lvalue reference.
-- Need to make sure `T` is not an lvalue reference.
-  - Strip off any reference from `T`.
+Works... But condition is evaluated at run-time, but the result is known at compile-time (compiler may or may not optimize)
 
-Correct:
+_Second option (at compile-time, outdated):_
+- Make two versions of the constructor, both templates, have exactly one of them be valid based on `std::is_pod_v<T>`. Then SFINAE will pick up the valid one.
 
 ```C++
-template<typename T> constexpr std::remove_reference_t<T>&& move(T &&x) {
-    return static_cast<std::remove_reference_t<T>&&>(x);
+template<typename T> class vector {
+// ...
+public:
+    template<typename X = T>
+    vector(enable_if<std::is_pod_v<X>, const T&>::type other): 
+        theVector{static_cast<T*>(operator new (other.n * sizeof(T)))}, n{other.n}, cap{other.cap} {
+            memcpy(theVector, other.theVector, n * sizeof(T));
+        }
+
+    template<typename X = T>
+    vector(enable_if<!std::is_pod_v<X>, const T&>::type other):
+        theVector{static_cast<T*>(operator new (other.n * sizeof(T)))}, n{other.n}, cap{other.cap} {
+            // original implementation
+        }
 }
 ```
 
-**Exercise:** write `remove_reference`
-
-**Q:** Can we save some typing and use `auto`?
+How does it work?
 
 ```C++
-template<typename T> auto move(T &&x) { ... }
+template<bool b, typename T> struct enable_if;
+template<typename T> struct enable_if<true, T> {
+    using type = T;
+};
 ```
 
-**A:** No! By-value auto throws away reference and outer const
-- Recall that `auto x = y` gives x the same type as the **value** of y (i.e, the type of `y` as if it was copied).
+_Third option (concepts):_
 
 ```C++
-int z;
-int &y = z;
-auto x = y; // x is an int
+template <typename T> class vector {
+    // ...
+public:
+    template<typename X = T> requires std::is_pod_v<X>
+    vector(const T &other): 
+        theVector{static_cast<T*>(operator new (other.n * sizeof(T)))}, n{other.n}, cap{other.cap} {
+            memcpy(theVector, other.theVector, n * sizeof(T));
+        }
 
-const int &w = z;
-auto v = w; // int
+    template<typename X = T> requires !std::is_pod_v<X>
+    vector(const T &other):
+        theVector{static_cast<T*>(operator new (other.n * sizeof(T)))}, n{other.n}, cap{other.cap} {
+            // original implementation
+        }
+};
 ```
 
-By reference, `auto &&` is a universal reference, so the code from the question section works (it does compile), but not as we expected.
+So this compiles, but it crashes. Why? If you put debugging print statements, in these copy constructors, they don't print.
+- We're getting the provided copy constructor => shallow copies.
+- These templates are not enough to suppress the generation of the provided copy constructor. - And a non-templated match is always preferred over a templated match.
 
-But still... is there a way to do type deduction without losing ref and const?
-
-Need a type definition rule that doesn't discard references.
-
-The answer is yes, by using `decltype`. It produces the type its argument was declared to have.
-
-**Note**: The argument of `decltype` is never evaluated, only type-checked.
+What can we do about this? Could try:
 
 ```C++
-decltype(-) // returns the type - was declared to have
-decltype(var)  // returns the declared type of the variable
-decltype(expr) // returns lvalue or rvalue, depending on whether the expr is an lvalue or rvalue
-
-int z;
-int &y = z;
-decltype(y) x = z;  // x is an int&, auto would only give you int
-x = 4;  // Affects z
-
-/* Path/Example 1 */
-auto x = z;
-x = 4;  // Does not affect z
-
-/* Path/Example 2 */
-decltype(z) s = z;  // s is an int
-s = 5; // Does not affect z
-
-/* Path/Example 3 */
-decltype((z)) r = z;    // r is an int&, since (z) is a ref, since () is an expression
-r = t;  // Affects z
+vector (const vector &) = delete;
 ```
 
+Not allowed, can't disable the copy constructor and still write one.
 
-`decltype(auto)`
-- Perform type deduction, like auto, but use the decltype rules.
-- i.e. don't throw away references.
+Solution that actually works: **overloading**
 
 ```C++
-template<typename T> decltype(auto) move(T &&x) {
-    return static_cast<std::remove_reference_t<T>&&>(x);
-}
+template<typename T> class vector {
+    // ...
+    // A dummy structure just give me a type so I can overload on.
+    struct dummy{};
+public:
+    vector(const vector &other): vector{other, dummy{}} {}
+
+    template<typename X = T> requires is_pod_v<X>
+    vector(const vector &other, dummy) { ... }
+
+    template<typename X = T> requires !is_pod_v<X>
+    vector(const vector &other, dummy) { ... }
+};
 ```
 
-`std::forward` - First attempt:
+_Forth option (constexpr if):_
+If you just want to use a compile-time value to choose between implementations, there is an easier way.
 
 ```C++
-template<typename T> constexpr T&& forward(T &&x) {
-    return static_cast<T&&>(x);
-}
+template <typename T> class vector {
+    // ...
+    struct dummy{};
+public:
+    vector (const vector &other): theVector{static_cast<T*>(operator new (other.n * sizeof(T)))}, n{other.n}, cap{other.cap} {
+        if constexpr (std::is_pod_v<T>) {
+            memcpy(theVector, other.theVector, n * sizeof(T));
+        } else {
+            // original implementation
+        }
+    }
+};
 ```
 
-- Doesn't seem right - casting `x` to its own type.
-
-**Reasoning:**
-- If `x` is an lvalue, `T&&` is an lvalue reference
-- If `x` is an rvalue, `T&&` is an rvalue reference
-
-Doesn't work, `forward` is called on expressions that are lvalues, that may point at rvalues.
-
-```C++
-template<typename T> void f(T&& y) { // lvalue/rvalue reference
-    ... forward(y) ...  // y is an lvalue
-}
-```
-
-`forward(y)` will _always_ yield an lvalue reference.
-
-In order to work, `forward` must know what type (including lvalue/rvalue) was deduced for `y`, ie. needs to know `T`.
-
-So `forward<T>(y)` would work.
-
-Can we prevent automatic type deduction for `forward`?
-
-```C++
-template<typename T> constexpr T&& forward(std::removed_reference_t<T>&x) noexcept {
-    return static_cast<T&&>(x);
-}
-```
+For constexpr if:
+- Condition must be a compile-time value.
+- Non-matching branch is **discarded**.
 
 ---
-[I Want an Even Faster Vector <<](./problem_30.md) | [**Home**](../README.md) | [>> Variants Revisited](./problem_32.md)
+[Do You Expect Me to be Able to Do Something Like That? <<](./problem_30.md) | [**Home**](../README.md) | [>> Move / Forward Implementation](./problem_32.md)

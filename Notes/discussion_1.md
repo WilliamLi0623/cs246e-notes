@@ -1,3 +1,4 @@
+[**Home**](../README.md) | [>> If/Switch Initializations](./discussion_2.md)
 
 # Discussion 1: Modules
 
@@ -136,3 +137,6 @@ still to be worked out: relationship between cpp and make.i
 - Also cannot discover dependencies by compiling in isolatoin, since modules are placed into gcm.cache/....
   - As a result, we cannot use the compiler to spit out the dependencies
   - Well if you already know your dependencies, you can then use cmake, but well, what's the point that time then XD
+
+---
+[**Home**](../README.md) | [>> If/Switch Initializations](./discussion_2.md)

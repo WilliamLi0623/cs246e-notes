@@ -1,3 +1,5 @@
+[Valgrind + GDB <<](./tutorial_1.md) | [**Home**](../README.md)
+
 # Tutorial 7: Recursive Descent
 **2017-11-01**
 
@@ -60,4 +62,5 @@ So we decide that everything is left assosciative (arbitrary decision) and modif
 
 1. AE `+`/`-` (arithmetic expression WITHOUT `-`/`+`) such that `+`/`-` does _not_ occur in `()` "top level" 
 
-
+---
+[Valgrind + GDB <<](./tutorial_1.md) | [**Home**](../README.md)

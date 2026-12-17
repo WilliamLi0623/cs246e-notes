@@ -1,6 +1,6 @@
-[A fixed-size object allocator <<](./problem_37.md) | [**Home**](../README.md)
+[A Fixed-Size Object Allocator <<](./problem_41.md) | [**Home**](../README.md)
 
-# Problem 41: I want a (tiny bit) smaller vector class
+# Problem 42: I want a (tiny bit) smaller vector class
 ## **2025-12-02** 
 
 Last class (but I'm watching this lec 3 weeks after end of school term :monkaS:)
@@ -117,4 +117,4 @@ When you write libraries, you get to consider all these hard problems so that yo
 So, in conclusion: C++ is easy because it is hard!
 
 ---
-[A fixed-size object allocator <<](./problem_37.md) | [**Home**](../README.md)
+[A Fixed-Size Object Allocator <<](./problem_41.md) | [**Home**](../README.md)

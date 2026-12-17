@@ -1,6 +1,6 @@
-[Total Control <<](./problem_35.md) | [**Home**](../README.md) | [>> A fixed-size object allocator](./problem_37.md)
+[Total Control <<](./problem_39.md) | [**Home**](../README.md) | [>> A Fixed-Size Object Allocator](./problem_41.md)
 
-# Problem 39: Total Control over Vectors and Lists
+# Problem 40: Total Control over Vectors and Lists
 
 ## **2025-11-27**
 
@@ -121,5 +121,4 @@ Then it's the same as `vector`.
 - Could have been done with a template template parameter.
 
 ---
-
-[Total Control <<](./problem_35.md) | [**Home**](../README.md) | [>> A fixed-size object allocator](./problem_37.md)
+[Total Control <<](./problem_39.md) | [**Home**](../README.md) | [>> A Fixed-Size Object Allocator](./problem_41.md)

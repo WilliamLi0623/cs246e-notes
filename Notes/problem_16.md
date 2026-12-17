@@ -1,224 +1,176 @@
-[Memory Management is Hard <<](./problem_15.md) | [**Home**](../README.md) | [>> The Middle](./problem_17.md)
+[Less Copying! <<](./problem_15.md) | [**Home**](../README.md) | [>> Is Vector Exception Safe?](./problem_17.md)
 
-# Problem 16: Is Vector Exception Safe?
-## **2025-10-07**
+# Problem 16: Memory Management is Hard!
+## **2025-10-02**
 
-Consider:
+No it isn't!
+- Vectors can do everything arrays can
+    - Grow as needed O(1) amortized time or better (reserve the space you need).
+    - Clean up automatically when they go out of scope.
+    - Are tuned to minimize copying.
+
+Just use vectors, and you'll never have to manage arrays again.
+C++ has enough abstraction facilities to make programming easier than C.
+
+But what about single objects?
 
 ```C++
-template<typename T> class Vector {
-    size_t n, cap;
-    T *theVector;
-public:
-    Vector(size_t n, const T &x): 
-        n{n}, cap{n}, 
-        theVector{static_cast<T*>(operator new(n * sizeof(T)))} {
-            for (size_t i = 0; i < n; ++i)
-                // copy constructor for T, could throw - then what?
-                new(theVector + i) T(x);
-        }
-};
+void f() {
+    Posn *p = new Posn{1, 2};
+    // ...
+    delete p;   // Must deallocate the posn!
+}
 ```
 
-- `malloc` vs `operator new`: `malloc` returns a `nullptr` if it fails, `operator new` fails it would throw an exception, but then it means we wouldn't have done anything, nothing has been allocated (strong guarantee), no problem, strong guarantee.
-- Other place we can get an exception is in the copy ctor of `T`.
-- Partially constructed vector - destructor will not run
-    - Broken invariant, `n` does not equal to the number of valid objects in the vector.
+First ask yourself, do you really need to use the heap? Could you have used the stack instead? (remember heap memory allocation is not _that_ time efficient).
 
-**Fix:**
 ```C++
-template<typename T> class Vector {
-    size_t n, cap;
-    T *theVector;
-public:
-    Vector(size_t n, const T &x): 
-        n{0}, cap{n}, 
-        theVector{static_cast<T*>(operator new(n * sizeof(T)))} {
-            try {
-                while (this->n < n) {
-                    new(theVector + (this->n)) T(x);
-                    ++this->n;
-                }
-            } catch(...) {  // catch anything
-                while (this->n > 0) {
-                    theVector[this->n-1].~T();
-                    --this->n;
-                }
-                operator delete(theVector);
-                throw;  // rethrow the exception
-            }
-        }
-};
+void f() {
+    Posn p {1, 2};
+    // ...
+}   // No cleanup necessary, no need garbo collector, ezpz
 ```
 
-- `...` in the `catch` block is literally `...` and not Brad wants us to fill in the blank. In languages like Java, there is a base class for all errors, but this is not the case for C++ as it can throw literally anything. One way we can *possibly* catch all is to catch `std::exception`, but again not everything follows this.
-- Be careful about throwing `std::string`, because it actually throws `char*` and not `string`.
-
-
-Abstract the filling part into its own function (since the function is quite big now):
+But sometimes you do need the heap. Calling `delete` isn't so bad, but consider:
 
 ```C++
-template<typename T> void uninitialized_fill(T *start, T *finish, const T &x) {
+class BadNews {};
+void f() {
+    Posn *p = new Posn{1, 2};
+    if (...) throw BadNews{}; // oops
+    delete p;  
+}
+```
+
+`p` is leaked if `f` throws (unacceptable).
+
+Raising and handling an exception should not corrupt the program. 
+- We desire **exception safety**.
+
+Leaks are a corruption of your program's memory. This will eventualy degrade performance and crash the program.
+
+If a program cannot recover from an exception without corrupting its memory, what's the point of recovering?
+
+What constitutes exception safety? 3 levels:
+1. **Basic Guarantee** - Once an exception has been handled, the program is in **some** valid state, no leaked memory, no corrupted data structures, all invariants are maintained.
+1. **Strong Guarantee** - If an exception propagates out of a function `f`, then the state of the program will be **as if `f` had not been called**.
+    - `f` either succeeds completely or not at all, no in between.
+1. **Nothrow Guarantee** - A function `f` offers the nothrow guarantee if `f` **never emits an exceptions** and always accomplishes its purpose.
+
+
+Will revist, but now coming back to `f`:
+
+```C++
+void f() {
+    Posn *p = new Posn {1, 2};
+
+    if (...) {
+        delete p;
+        throw BadNews{};
+    }
+    // ...
+    delete p;   // Duplicated effort! Memory management is even harder!
+}
+```
+
+Want to guarantee that `delete p;` happens no matter what. What guarantee does C++ offer?
+- Only one (but this is enough): that destructors for stack-allocated objects will be called when the objects go out of scope.
+
+So create a class with a destructor that deletes the pointer.
+
+```C++
+template<typename T> class unique_ptr {
     T *p;
-    try {
-        for (p = start; p != finish; ++p) {
-            new(p) T(x);
-        }
-    } catch(...) {
-        for (T *q = start; q != p; ++q) q->~T();
-        throw;
-    }
-}
-```
-
-This is an all or nothing function (strong guarantee).
-
-```C++
-template<typename T> class Vector {
-        size_t n, cap;
-        T *theVector;
     public:
-        Vector(size_t n, const T &x): n{n}, cap{n}, theVector{static_cast<T*>(operator new(n * sizeof(T)))} {
-            try {
-                uninitialized_fill(theVector, theVector + n, x);
-            } catch (...) {
-                operator delete(theVector);
-                throw;
-            }
+        unique_ptr(T *p): p{p} {}
+        ~unique_ptr() { delete p; }
+        T* get() const { return p; }
+        T* release() { // give me the pointer then don't have it anymore
+            T *q = p;
+            p = nullptr;
+            return q;
         }
 };
+
+void f() {
+    unique_ptr<Posn> p {new Posn{1, 2}};
+    if (...) throw BadNews{};
+}
 ```
 
-- Vector is now responsible for 2 things: Creation and destruction of the array, and managing the content of the array.
+That's it! Less memory management effort than we started with!
 
-Can clean this up using RAII on the array:
+Using `unique_ptr` can use `get` to fetch the pointer.
+
+**Better** - Make `unique_ptr` act like a pointer.
 
 ```C++
-// Just to manage the array, nothing to do with the content, just the array itself
-template<typename T> struct Vector_base {
-    size_t cap;
-    T *v;
-    Vector_base(size_t n): 
-        cap{n}, v{static_cast<T*>(operator new(n * sizeof(T)))} {}
-    ~Vector_base() { operator delete(v); }
-};
-
-template<typename T> class Vector {
-        Vector_base<T> vb;  // Cleaned up implicitly when vector is destroyed
-        size_t n;           // number of actual elements
+template<typename T> class unique_ptr {
+        T *p;
     public:
-        Vector(size_t n, const T &x): vb{n}, n{n} {
-            uninitialized_fill(vb.v, vb.v + vb.cap, x); // strong-guarantee
-        }
-        void clear() {
-            while (n) pop_back(); // destroy elements
-        }
-        ~Vector() { clear(); } // destroy elements, then vb is destroyed
-};
-```  
-- We have made the filling constructor exception safe.
-
-Copy Constructor:
-
-```C++
-Vector(const Vector &other): vb{other.n}, n{other.n} {
-    uninitialized_copy(vb.v, vb.v + vb.cap, other.begin()); // details exercise
-}
-```
-
-Assignment: Copy & swap is exception-safe as long as swap is no-throw.
-
-Pushback:
-
-```C++
-void push_back(const T& x) {
-    increaseCap();
-    new(vb.v + n) T{x}; // If this throws, have the same vector
-    ++n; // Don't increment n before you know the construction succeeded
-}
-``` 
-
-What about `increaseCap`? 
-
-```C++
-void increaseCap() {
-    if (n == vb.cap) {
-        Vector_base vb2 {2 * vb.cap};   // RAII, anything goes wrong we're good
-        uninitialized_copy(vb2.v, vb2.v + n, vb.v);   // Strong guarantee
-        clear(); // No-throw
-        std::swap(vb, vb2); // No-throw on ints and pointers
-    }
-}
-```
-
-**Note:** The only `try` blocks are in `uninitialized_copy` and `uninitialized_fill`.
-
-But we have an efficiency issue - copying from old array to the new one knowing that the old array is going to be destroyed. Moving would be better.
-- But moving destroys the old array, so if an exception is thrown during moving, our vector is destroyed
-- Therefore we can only move if we are sure that the move operation is nothrow.
-
-```C++
-void increaseCap() {
-    if (n == vb.cap) {
-        Vector_base vb2 {2 * vb.cap};
-        uninitialized_copy_or_move(vb2.v, vb2.v + n, vb.v);
-        clear();
-        std::swap(vb, vb2);
-    }
-}
-
-template<typename T> void uninitialized_copy_or_move(T *start, T *finish, T *source) {
-    T *p;
-    try {
-        for (p = start; p != finish; ++p, ++source) {
-            new(p) T{std::move_if_noexcept(*source)};
-        }
-    } catch(...) {
-        // This will never happen if T has a non-throwing move constructor
-        for (; p != start; --p) (source + (p - start - 1))->~T();
-    }
-}
-```
-
-`std::move_if_noexcept(x)` produces `std::move(x)` if `x` has a non-throwing move constructor, produces `x` otherwise.
-
-But how should the compiler know if `T`'s move constructor is non-throwing? You have to tell it:
-
-```C++
-class C {
-    public:
-        C(C &&other) noexcept;
         ...
-}
+        T &operator*() const { return *p; }
+
+        T *operator->() const { return p; }
+
+        explicit operator bool() const { return p; }    // Explicit prohibits bool b = p;
+};
 ```
 
-In general: moves and swaps should be non-throwing. Declare them so - will allow more optimized code to run.
+Overloading `->` is weird.
+- On the left is a pointer and on the right is a pointer
+- No syntax for specifying something is a field name
+- Thus you specify what the pointer is and C++ will automatically grab the field for you
 
-Any function you are sure will never throw or propogate an exception, you should declare `noexcept`.
-
-## **2025-10-08**
-
-**Q:** Is `std:swap` `noexcept`?
+But consider:
 
 ```C++
-template<typename T> void swap(T &a, T &b) {
-    T c {std::move(a)};
-    a = std::move(b);
-    b = std::move(c);
-}
+unique_ptr<Posn> p {new Posn{1, 2}}; 
+unique_ptr<Posn> q = p;
 ```
 
-**Answer:** Only if T has a `noexcept` move constructor and a `noexcept` move assignment. How do we specify this?
+Consider two pointers to the same object! Can't both delete it! (Undefined behaviour)
+
+
+**Solution:** Copying `unique_ptr`s are not allowed. Moving is ok though.
 
 ```C++
-template<typename T> void swap(T &a, T &b) 
-    noexcept(std::is_nothrow_move_constructible<T>::value &&
-             std::is_nothrow_move_assignable<T>::value) {
+template<typename T> class unique_ptr {
     ...
+    public:
+        unique_ptr(const unique_ptr &other) = delete;
+        unique_ptr &operator=(const unique_ptr &other) = delete;
+        unique_ptr(unique_ptr &&other): p{other.p} { other.p = nullptr; }
+        unique_ptr &operator=(unique_ptr &&other) {
+            std::swap(p, other.p);
+            return *this;
+        }
+};
+```
+
+**Note:** This is how copying of streams is prevented.
+
+Emplacement for `unique_ptr`: `make_unique`
+
+```C++
+template <typename T, typename... Args> unique_ptr<T> make_unique(Args&&... args) {
+    return unique_ptr<T> { new T(std::forward<Args>(args)...) };
 }
 ```
 
-**Note:** `noexcept` = `noexcept(true)`
+Ex.
+
+```C++
+auto p = make_unique<Posn>(3,4);
+```
+
+`unique_ptr` is an example of the C++ idiom: **Resource Acquisition Is Initialization (RAII)**
+- Any resource that must be properly released (memory, file handle, window, etc.) should be wrapped in a stack-allocated object whose destructor frees it.
+- Ex. `unique_ptr`, `ifstream`/`ofstream` acquire the resource when the object is initialized and release it when the object's destructor runs.
+
+C++ is one of the languages that don't have a garbage collector, and they don't plan on adding it.
+- One of the argument is that garbage collection only solve a part of the problem, it does not solve everything. Yes it cleans up your memory, but you memory is only one of the many things you need to clean up (file, network connection,...). 
+- Another thing is that garbage collecting can happen at any time - program must be stopped temporarily, memory must be cleaned, then resume again - which introduces some lags affecting program performance. With dtor, you know exactly when it's gonna happen, it's free and cheap, you don't really need to care about it.
 
 ---
-[Memory management is hard <<](./problem_15.md) | [**Home**](../README.md) | [>> The Middle](./problem_17.md)
+[Less Copying! <<](./problem_15.md) | [**Home**](../README.md) | [>> Is Vector Exception Safe?](./problem_17.md)

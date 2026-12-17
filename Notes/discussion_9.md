@@ -1,3 +1,5 @@
+[Revisiting `void*` (C++17) <<](./discussion_8.md) | [**Home**](../README.md) | [>> fold expression (C++17)](./discussion_10.md)
+
 # Discussion 9: Ownership of Strings (C++17)
 
 We know that a string owns its characters.
@@ -105,3 +107,5 @@ Note:
 - `string::substr` produces a new string (so this is expensive); but
 - `string_view:substr` produces a new view (so this is cheap.)
 
+---
+[Revisiting `void*` (C++17) <<](./discussion_8.md) | [**Home**](../README.md) | [>> fold expression (C++17)](./discussion_10.md)

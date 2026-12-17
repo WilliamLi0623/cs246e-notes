@@ -1,3 +1,5 @@
+[std::variant revisited <<](./discussion_11.md) | [**Home**](../README.md) | [>> constexpr if (C++17)](./discussion_13.md)
+
 # Discussion 12: Concepts (C++20) - Ross's Lecture!
 
 ## **2021-11-24**
@@ -144,7 +146,7 @@ struct User {
 One last thing, remember we were complaining about delegating constructors
 
 POD: Trivially constructable and standard layout. 
-- Well they are removing `std::is_pod`, but it's ok because we know how to construct pod (recall [problem 27](Notes/problem_27.md))
+- Well they are removing `std::is_pod`, but it's ok because we know how to construct pod (recall [Problem 31](./problem_31.md))
 ```C++
 template <typename T> 
 concept POD = std::is_trivial_v<T> && std::is_standard_layout_v<T>
@@ -165,3 +167,6 @@ template <typename T> class vector {
 	vector(const vector& other, dummy) {...}
 }
 ```
+
+---
+[std::variant revisited <<](./discussion_11.md) | [**Home**](../README.md) | [>> constexpr if (C++17)](./discussion_13.md)

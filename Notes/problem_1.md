@@ -1,4 +1,4 @@
-[**Home**](../README.md) | [>> Separate compilation](./problem_2.md) 
+[**Home**](../README.md) | [>> Separate compilation](./problem_2.md)
 
 # Problem 1: Program Input/Output
 ## **2025-09-03**
@@ -333,5 +333,5 @@ To compile (Assuming A0 has been done):
 - `g++20 -Wall mycat.cc -o mycat`
 - `./mycat`
 
-
-[**Home**](../README.md) | [>> Separate compilation](./problem_2.md) 
+---
+[**Home**](../README.md) | [>> Separate compilation](./problem_2.md)

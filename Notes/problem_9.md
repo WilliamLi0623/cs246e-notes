@@ -1,298 +1,172 @@
-[Tampering << ](./problem_8.md) | [**Home**](../README.md) | [>> Now You've Gone Too Far!](./problem_10.md) 
+[I Don't Like Change <<](./problem_8.md) | [**Home**](../README.md) | [>> Walk Faster](./problem_10.md)
 
-# Problem 9: Walk Faster
-## **2025-09-23**
-
-Consider the two implementations Vector and List:
+# Problem 9: Tampering
+## **2025-09-18**
 
 ```C++
 vector v;
-v.push_back(...);
-// ...
-
-for (size_t i = 0; i < v.size(); ++i) {
-    std::cout << v[i] << std::endl;     // O(1)
-}
+v.cap = 100;    // Sets cap without allocating memory
+v.push_back(1);
+v.push_back(10);
+...  // Undefined behaviour - will likely crash
 ```
+**Interfering with ADTs (Abstract Data Types)**
 
-- Array access - efficient
-- O(n) traversal
+1. Forgery 
+    - Creating an object without a constructor function
+        - Not possible once we wrote constructors (resolved)
+1. Tampering
+    - Accessing the internals without using provided interface functions
+
+What's the big deal? **Invariants**
+
+- Statement that will always be true about an abstraction
+
+ADT's provide and rely on invariants
+
+- **Stacks**
+    - Provide the invariant that the last item pushed is the first item popped
+- **Vectors**
+    - Rely on the invariant that elements `O`, ..., `cap-1` denote valid locations
+
+Cannot gaurantee invariants if the user can interfere, makes the program hard to reason behind
+
+**Fix:** _encapsulation_, seal objects into "black boxes"
 
 ```C++
-list l;
-l.push_front(...);
-// ...
-
-for (size_t i = 0; i < l.size(); ++i) {
-    std::cout << l[i] << std::endl;     // O(n)
-}
+struct vector {
+    private:    // Fields are only accessible within the vector class
+        size_t n, cap;      
+        int *theVector;
+    public:     // Visible to all
+        vector();
+        size_t size() const;
+        void push_back(int n);
+        // ...
+};
 ```
 
-- O(n^2) traversal.
-- No direct access to "next" pointers, we can't make this fast, how can we do efficient iteration?
+If no access specifer is given: default is public for `struct`
 
-**Design Patterns**
-- Well known solutions to well-studied problems.
-- Adapted to suit needs.
+In a previous lecture:
 
-**Iterator Pattern**
-- For efficient iteration over a collection, without exposing the underlying structure.
-
-**Idea:** Create a class that "remembers" where you are in the list (abstraction of a pointer)
-
-**Inspiration:** C
-
-```C
-for (int *p = arr; p != arr + size; ++p) {
-    printf("%d\n", *p);
+#### vector.cc
+```C++
+#include "vector.h"
+namespace {
+    void increaseCap(vector &v) {...}   // Doesn't work anymore! Doesn't have access to v's internals
 }
 ```
+Try again:
+
+#### vector.h
+```C++
+struct vector {
+    private:
+        size_t ...
+        ...
+    public:
+        vector();
+        ...
+
+    private:
+        void increaseCap(); // Now a private method
+};
+```
+NOW
+
+#### vector.cc
+```C++
+namespace CS246E {
+    vector::vector() {...}  
+    // etc. as before
+    void vector::increaseCap() {...}  // Don't need anonymous namespaces anymore!
+};
+```
+
+- **Structs** (`struct`)
+    - Default public access
+    - Would be better if we had default private
+- **Classes** (`class`)
+    - Exactly like struct, except private default access
+
+_vector.cc_
+```C++
+class vector {
+        size_t n, cap;
+        int *theVector;
+    public:
+        vector();
+        ...
+
+    private:
+        void increaseCap(); // Now a private method
+};
+```
+- We prefer using `class` to `struct`: it sounds cooler, and it has only 5 chars
+
+A similar problem with linked lists:
+
+```C++
+Node n {3, nullptr};    // Stack allocated
+Node m {4, &n}; // m's dtor will try to delete &n (undefined, pointer pointed to a memory allocated on stack)
+```
+
+There was an **invariant** that - `next` is `nullptr` or was allocated by `new`, we don't want the user to use it wrong.
+
+How can we enforce this?
+- Encapsulate `Node` inside a "wrapper" class.
 
 ```C++
 class list {
-    struct Node {...};
+    struct Node {    // Private nested class - not available outside
+        int data;
+        Node *next; // ... methods
+    };
+
     Node *theList = nullptr;
     size_t len = 0;
 
     public:
-        class iterator {
-            Node *p;
-
-            public:
-                iterator(Node *p): p{p} {}
-                bool operator!=(const iterator &other) const {return p != other.p;}
-                int &operator*() {return p->data;}
-                iterator &operator++() {    // Prefix version
-                    p = p->next;
-                    return *this;
-                }
+        list(): theList{nullptr} { }
+        // we can deconstruct this iteratively: run a loop inside the list class, this is actually possible now
+        ~list(): { delete theList; }
+        size_t size() {
+            return len;
         }
 
-    iterator begin() {return iterator{theList};}
-    iterator end() {return iterator{nullptr};}
+        void push_front(int n) {
+            theList = new Node{n, theList};
+            ++len;
+        }
+
+        void pop_front() {
+            if (theList) {
+                Node *tmp = theList;
+                theList = theList->next;
+                tmp->next = nullptr;
+                delete tmp;
+                --len;
+            }
+        }
+
+        const int &operator[](size_t i) const {
+            Node *cur = theList;
+            for (size_t j = 0; j < i && cur; ++j, cur=cur->next);
+            return cur->data;
+        }
+
+        int &operator[](size_t i) {
+            Node *cur = theList;
+            for (size_t j = 0; j < i && cur; ++j, cur=cur->next);
+            return cur->data;
+        }   
 };
 ```
 
-```C++
-list l;
-// ...
-for (list::iterator it = l.begin(); it != l.end(); ++it) {
-    std::cout << *it << " ";
-}
-```
-
-**Q:** Should `list::begin` and `list::end` be `const` methods?
-**Consider:**
-
-```C++
-ostream &operator<<(ostream &out, const list &l) {
-    for (list::iterator it = l.begin(); it != l.end(); ++it) {
-        ...
-    }
-    ...
-}
-
-``` 
-
-Won't compile if `begin`/`end` are not `const`
-
-```C++
-ostream &operator<<(ostream &out, const list&l) {
-    for (list::iterator it = l.begin(); it != l.end(); ++it) {
-        out << *it << '\n';
-        ++*it;  // increment items in the list
-    }
-}
-```
-
-Will compile but shouldn't, the list is supposed to be `const`, but `*` returns as non-`const`.
-- In the case that `l` is `const`, deref operator on the iterator should return a `const` reference. 
-- But if `l` is **not** `const`, deref operator on the iterator should return a non-`const` ref.
-
-**Conclusion:** Iteration over `const` is different from iteration over non-`const`
-- Make a second iterator class.
-
-```C++
-class list {
-    struct Node {...};
-    Node *theList;
-
-    public:
-        class iterator {
-            Node *p;
-
-            public:
-                iterator(Node *p): p{p} {}
-                bool operator!=(const iterator &other) const { return p != other.p; }
-                int &operator*() const { return p->data; }
-                iterator &operator++() {    // Prefix version
-                    p = p->next;
-                    return *this;
-                }
-        };
-
-        class const_iterator {
-            Node *p;
-
-            public:
-                const_iterator(Node *p): p{p} {}
-                bool operator!=(const const_iterator &other) const { return p != other.p; }
-                const int &operator*() const { return p->data; } // return a const ref
-                const_iterator &operator++() {
-                    p = p->next;
-                    return *this;
-                }
-        };
-
-        iterator begin() { return iterator{theList}; }
-        iterator end() { return iterator{nullptr}; }
-        const_iterator begin() const { return const_iterator{theList}; }
-        const_iterator end() const { return const_iterator{nullptr}; }
-};
-```
-
-Exercise: `cbegin` and `cend`.
-
-Works now:
-
-```C++
-ostream &operator<<(ostream &out, const list&l) {
-    for (list::const_iterator it = l.begin(); it != l.end(); ++it) {
-        out << *it << '\n';
-        ++*it;  // increment items in the list
-    }
-}
-```
-However:
-
-```C++
-list::const_iterator it = l.begin();    // this is mouthful
-```
-
-Shorter:
-
-```C++
-ostream &operator<<(ostream &out, const list &l) {
-    for (auto it = l.begin(); it != l.end(); ++it) {
-        out << *it << '\n';
-    }
-    return out;
-}
-```
-
-For `auto x=expr;`:
-- Saves writing down `x`'s type.
-- `x` will be given the same type as `expr`'s value.
-
-Even shorter:
-
-```C++
-ostream &operator<<(ostream &out, const list &l) {
-    for (auto n : l) { 
-        out << n << ' ';   
-    }
-    return out;
-}
-```
-
-This is a range-based `for` loop
-- Available for any class with:
-    - Methods (or functions) `begin()` and `end()` that return an iterator object.
-    - The iterator class must support unary`*`, prefix`++`, and `!=`.
-
-**Note:**
-- `for (auto n: l) ++n;`
-    - `n` is declared by value.
-    - `++n` increments n, not the list items (does not mutate the list).
-- `for (auto &n : l) ++n;`
-    -  `n` is a reference, will update list elements (mutate the list).
-- `for (const auto &n : l) ____;`
-    - `const` reference, cannot be mutated.
-
-One small encapsulation problem:
-
-**Client:** `list::iterator it {nullptr}`
-- Forgery, create an end iterator without calling `end();`
-
-```C++
-list::iterator it{nullptr};
-```
-
-**To fix:** make iterator constructor private
-
-**BUT:** List can't create iterators either  
-
-**Solution: friendship**
-
-```C++
-class list {
-    // ...
-    public:
-        class iterator {
-            // ...
-            Node *p;
-            iterator(Node *p): p{p} {}           
-            public:
-            // ...
-            friend class list;  // list has access to all iterator's/const_iterator's implementation
-        };
-
-        class const_iterator {  // Same (friend class list)
-            // ...
-            Node *p;
-            const_iterator(Node *p): p{p} {}
-            public:
-            // ...
-            friend class list;  // list has access to all iterator's/const_iterator's implementation
-        };
-};
-```
-
-C++ advice (or life advice): Limit your friendship, they weaken encapsulation (the implementation is exposed to the classes that are friends with this class, and changes will affect those classes).
-
-Recall: Encapsulation + Iterators for linked list
-
-Can do the same for vectors:
-
-```C++
-class vector {
-    size_t size, cap;
-    int *theVector;
-    
-    public:
-        class iterator {
-            int *p;
-            // ...
-        };
-
-        class const_iterator {
-            // ...
-        };
-
-        iterator begin() {return iterator{theVector};}
-        iterator end() {return iterator{theVector + n};}
-        const_iterator begin() const {return const_iterator{theVector};}
-        const_iterator end() const {return const_iterator{theVector + n};}
-};
-```
-
-- Notice that, in case of list, the iterator pattern helps us to not allow users to break our structure. However, in case of the vector, it doesn't really help anything because it's just an array, user can't break it at all.
-- Could do this, OR:
-
-```C++
-typedef int *iterator;
-typedef const int *const_iterator;
+Client cannot manipulate the list directly:
+- No access to next pointers.
+- Invariant is maintained.
 
 ---
-
-// or if you hate typedef syntax
-using iterator = int*;
-using const_iterator = const int*;
-
-// i.e, use ordinary pointers as iterators
-iterator begin() {return theVector;}
-iterator end() {return theVector + n;}
-```
-
----
-[Tampering << ](./problem_8.md) | [**Home**](../README.md) | [>> Now You've Gone Too Far!](./problem_10.md)
+[I Don't Like Change <<](./problem_8.md) | [**Home**](../README.md) | [>> Walk Faster](./problem_10.md)

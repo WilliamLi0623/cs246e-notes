@@ -1,3 +1,5 @@
+[Range Abstraction (C++20) <<](./discussion_6.md) | [**Home**](../README.md) | [>> Revisiting `void*` (C++17)](./discussion_8.md)
+
 # Discussion 7: Unions Revisited (C++17)
 
 Recall the use of dynamic_cast to query the run_time type of an object in a class hierarchy.
@@ -81,3 +83,5 @@ So what do we do about this?
     - note: `variant<monostate, T>` gives us a way to mimic `Maybe T` (like in Haskell).
     - we also have `std::optional<T>`, which does the exact same thing.
 
+---
+[Range Abstraction (C++20) <<](./discussion_6.md) | [**Home**](../README.md) | [>> Revisiting `void*` (C++17)](./discussion_8.md)

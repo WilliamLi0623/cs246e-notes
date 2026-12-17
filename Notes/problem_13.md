@@ -1,84 +1,117 @@
-[Better Initialization << ](./problem_12.md) | [**Home**](../README.md) | [>> Less Copying](./problem_14.md) 
+[I Want a Vector of Chars <<](./problem_12.md) | [**Home**](../README.md) | [>> Actually ... I Want a Vector of Posns](./problem_14.md)
 
-# Problem 13: Actually ... I Want a Vector of Posns
-## **2025-09-30**
+# Problem 13: Where Do I Even Start
+## **2025-09-25**
+
+Long sequence of push_backs is clunky.
 
 ```C++
-struct Posn {
-    int x, y;
-    Posn(int x, int y): x{x}, y{y} {}
-};
+a[] = {1, 2, 3, 4, 5};  // Array    :)
 
-int main() {
-    Vector<Posn>v; // Won't compile, why not?
-}
+CS246E::Vector<int> v;  // Vector   :(
+v.push_back(1);
+// ...
 ```
-
-Take a look at Vector's constructor:
-
-```C++
-template<typename T> Vector<T>::Vector(): n{0}, cap{1}, theVector{new T[cap]} {}
-```
-
-`T[cap]` creates an array of T objects. Which `T` objects will be stored in the array?
-- C++ always calls a constructor when creating an object.
-- Which constructor gets called? The default constructor.
-- But `Posn` doesn't have one.
-- Creating a default constructor just to make the compiler happy is not always good. Sometimes we need to make the struct not initialized. And now, essentially what we just did was to propagate this problem from compile time to run time, and this is not good.
-
-Need to separate memory allocation (Object Creation Step 1) from initialization (Steps 2-4). (refer to [p4](./problem_4.md))
-
-**Allocation only:** `void* operator new(size_t n)`
-- Allocates `size_t` bytes.
-- No initialization.
-- Returns `void*`.
-
-**Note:** 
-- In C, `void*` implicity converts to any pointer type.
-- In C++, the conversion requires a cast.
-
-**Initialization:** "Placement new"
-- `new (address) type`.
-- Constructs a "type" object at "address".
-- Does not allocate memory (memory should already be allocated at "address")
+    
+Goal: better initialization
 
 ```C++
-template<typename T> class vector {
+template<typename T> class Vector {
     // ...
     public:
-        Vector(): n{0}, cap{1}, theVector{static_cast<T*>(operator new(sizeof(T)))} {}
-        Vector(size_t n, T x = T{}):
-            n{n}, cap{n}, theVector{static_cast<T*>(operator new(n*sizeof(T)))} {
-            
-            for (size_t i = 0; i < n; ++ i)
-                new(theVector + i) T(x);
-        }
-        // ...
-        void push_back(T x) {
-            increase_cap();
-            new(theVector + (n++)) T(x);
-        }
-
-        void pop_back() {
-            if (n) {
-                theVector[--n].~T(); // Must explicitly invoke destructor
+        Vector(): // ...
+        Vector(size_t n, T x = T{}): n {n}, cap {n == 0 ? 1 : n}, theVector{new T[cap]} {
+            for (size_t i = 0; i < n; ++i) {
+                theVector[i] = x;
             }
         }
-        void destroy_items() {
-            for (auto &x: *this)
-                x.~T();
-        }
-        // another version of destroy_items:
-        void clear() {
-            while (n) pop_back();
-        }
-        ~Vector() {
-            // we can use clear() here
-            clear();
-            operator delete(theVector);
+};
+```
+
+Now:
+
+```C++
+Vector<int> v;  // Empty
+Vector<int> w{5};   // 0, 0, 0, 0, 0
+Vector<int> z{3, 5};    // 5, 5, 5
+```
+
+**Notes:** `T{}` (default constructor) means `0` if `T` is a built-in type.
+
+Better - what about true array-style initialization?
+
+```C++
+import <initializer_list>;
+template <typename T> class Vector {
+    // ...
+    public:
+        Vector() ...;
+        Vector(size_t n, T i = T{}) ...
+        Vector(std::initializer_list<T> init): 
+            n{init.size()}, cap{init.size()}, theVector{new T[cap]} {
+                size_t i = 0;
+                for (auto t: init) theVector[i++] = t;
+            }
+};
+```
+
+Gives us:
+
+```C++
+Vector<int> v {1, 2, 3, 4, 5};  // 1, 2, 3, 4, 5
+Vector v {1,2,3,4,5};   // Starting from C++17, can omit type if it can be inferred
+Vector<int> v;  // Empty, int is required here
+Vector<int> v {5};   // 5
+Vector<int> v {3, 5};    // 3, 5
+```
+
+## **2025-09-30**
+
+Default constructors take priority over initializer lists, which take priority over other constructors
+
+To get the other constructor to run: **round bracket initialization**
+
+```C++
+Vector<int> v(5);   // 0, 0, 0, 0, 0
+Vector<int> v(3, 5);    // 5, 5, 5
+```
+
+A note on cost: item in an initializer list are stored in contiguous memory (begin method returns a pointer).
+- So we are using one array to build another (2 copies in memory).
+
+Also note:
+- Initializer lists are meant to be immutable.
+- Do not try to modify their contents.
+- Do not use `initializer_list`s as standalone data structures.
+- Only one allocation in vector, not several.
+- No doubling + reallocating as there was with a sequence of `push_back`s.
+- If general, if you know how big your vector will be, you can save reallocation cost by requesting the memory up front.
+
+```C++
+template<typename T> class Vector {
+    ...
+    public:
+        ...
+        void reserve(size_t newCap) {
+            if (cap < newCap) {
+                T *newVec = new T[newCap++];
+                for (size_t i = 0; i < n; ++i) newVec[i] = theVector[i];
+                delete[] theVector;
+                theVector = newVec;
+                cap = newCap;
+            }
         }
 };
+```
+
+**Exercise:** rewrite `Vector` such that `push_back` uses `reserve` instead of `increaseCap`
+
+```C++
+Vector<int> v;
+v.reserve(10);
+v.push_back(__);    // Can do 10 push_backs without needing to reallocate
+// ...
 ```
 
 ---
-[Where Do I Even Start << ](./problem_12.md) | [**Home**](../README.md) | [>> Less Copying](./problem_14.md) 
+[I Want a Vector of Chars <<](./problem_12.md) | [**Home**](../README.md) | [>> Actually ... I Want a Vector of Posns](./problem_14.md)

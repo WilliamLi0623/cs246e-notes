@@ -1,3 +1,5 @@
+[Unions Revisited (C++17) <<](./discussion_7.md) | [**Home**](../README.md) | [>> Ownership of Strings (C++17)](./discussion_9.md)
+
 # Discussion 8: Revisiting `void*` (C++17)
 This will be a short topic.
 
@@ -44,3 +46,6 @@ class any {
         //etc
 };
 ```
+
+---
+[Unions Revisited (C++17) <<](./discussion_7.md) | [**Home**](../README.md) | [>> Ownership of Strings (C++17)](./discussion_9.md)
